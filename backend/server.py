@@ -707,6 +707,13 @@ async def startup():
     await archive_due_auctions()
     await reconcile_auctions()
     await process_email_fallbacks()
+    if razorpay_client is None:
+        logger.warning(
+            "Razorpay is NOT configured — payment endpoints will return 503. "
+            "Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in backend/.env and restart."
+        )
+    else:
+        logger.info("Razorpay initialized (key: %s...)", RAZORPAY_KEY_ID[:8])
     try:
         redis_client = redis_async.from_url(REDIS_URL, decode_responses=False)
         await redis_client.ping()
@@ -749,7 +756,9 @@ def can_access(auction: Dict[str, Any], user: Optional[Dict[str, Any]]) -> bool:
 
 def hide_private_fields(auction: Dict[str, Any], user: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     auction = serialize(auction)
-    is_seller = bool(user and (user.get("id") == auction.get("seller_id") or user.get("role") == "platform_admin"))
+    is_admin = bool(user and user.get("role") == "platform_admin")
+    is_seller = bool(user and (user.get("id") == auction.get("seller_id") or is_admin))
+    is_winner = bool(user and user.get("id") == auction.get("winner_id"))
     auction.pop("share_token", None) if not is_seller else None
     auction.pop("reserve_price", None) if not is_seller else None
     auction.pop("reserve_floor", None) if not is_seller else None
@@ -757,6 +766,8 @@ def hide_private_fields(auction: Dict[str, Any], user: Optional[Dict[str, Any]] 
         auction.pop("invitees", None)
         auction.pop("invited_user_ids", None)
         auction.pop("joined_user_ids", None)
+    if not is_seller and not is_winner:
+        auction.pop("payment_status", None)
     auction["reserve_status"] = "Met" if auction.get("reserve_met") else "Not Yet Met"
     if auction.get("auction_type") == "sealed_bid" and auction.get("status") in ACTIVE_STATUSES and not is_seller:
         auction["bid_count"] = None
@@ -2811,8 +2822,8 @@ async def admin_release_funds(auction_id: str, admin: Dict[str, Any] = Depends(g
     return {"message": "Funds marked as released"}
 
 
-app.include_router(api_router)
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","), allow_methods=["*"], allow_headers=["*"])
+app.include_router(api_router)
 
 if (FRONTEND_BUILD_DIR / "static").exists():
     app.mount("/static", StaticFiles(directory=str(FRONTEND_BUILD_DIR / "static")), name="static")

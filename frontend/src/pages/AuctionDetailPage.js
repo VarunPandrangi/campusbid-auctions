@@ -1054,7 +1054,7 @@ function DangerButton({ children, disabled, onClick }) {
 export default function AuctionDetailPage() {
   const { auction_id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   const [auction, setAuction] = useState(null);
   const [myBids, setMyBids] = useState([]);
@@ -1102,6 +1102,12 @@ export default function AuctionDetailPage() {
   }, [auction_id]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Re-fetch once auth resolves so the server returns payment_status for the winner.
+  useEffect(() => {
+    if (!authLoading && auction) load({ silent: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading]);
 
   // Seller-only: fetch all bids for activity panel.
   const loadSellerBids = useCallback(async () => {
@@ -1358,11 +1364,13 @@ export default function AuctionDetailPage() {
                   <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#666', marginTop: '6px' }}>
                     Closed {auction.closed_at ? relativeTime(auction.closed_at, now) : 'recently'}.
                   </div>
-                  <PaymentBlock
-                    auction={auction}
-                    currentUserId={user?.id}
-                    onPaid={() => load({ silent: true })}
-                  />
+                  {!authLoading && (
+                    <PaymentBlock
+                      auction={auction}
+                      currentUserId={user?.id}
+                      onPaid={() => load({ silent: true })}
+                    />
+                  )}
                 </div>
               ) : ['FAILED', 'CANCELLED', 'ARCHIVED'].includes(status) ? (
                 <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#888' }}>
