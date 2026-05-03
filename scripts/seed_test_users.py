@@ -3,12 +3,13 @@ Seed CampusBid with a rich integration dataset.
 
 Creates:
   - 1 university tenant (Mahindra University)
-  - 10 student users
-  - ~13 auctions covering all 4 formats (forward / reverse / sealed_bid / dutch)
-    across multiple categories (textbooks, electronics, services, clothing,
-    furniture, sports, collectibles)
-  - Cross-bids and watchlist entries that populate every dashboard tab on
-    /dashboard, /my-bids, /listings, /watchlist, and /notifications.
+  - 15 student users
+  - 30 auctions covering all 4 formats (forward / reverse / sealed_bid / dutch)
+    across all categories (textbooks, electronics, services, clothing,
+    furniture, sports, collectibles, other)
+  - Dense cross-bids, proxy bids, watchlist entries, and outbid scenarios
+    that populate every dashboard tab on /dashboard, /my-bids, /listings,
+    /watchlist, and /notifications.
 
 Re-runnable: each step is keyed by tenant domain / user email / auction title
 and is skipped if it already exists. Safe to run multiple times.
@@ -41,35 +42,43 @@ TENANT_DOMAIN = "mahindrauniversity.edu.in"
 # Cast of characters                                                          #
 # --------------------------------------------------------------------------- #
 USERS: List[Dict[str, Any]] = [
-    # — original five —
+    # — core five —
     {"name": "Varun",   "email": "se23ucse137@mahindrauniversity.edu.in"},
     {"name": "Joy",     "email": "se23uari169@mahindrauniversity.edu.in"},
     {"name": "Pranav",  "email": "se23uari025@mahindrauniversity.edu.in"},
     {"name": "Tharun",  "email": "se23uari137@mahindrauniversity.edu.in"},
     {"name": "Aarav",   "email": "se23uari200@mahindrauniversity.edu.in"},
-    # — five additions for a richer cross-bid graph —
+    # — second wave —
     {"name": "Aanya",   "email": "se23ucse211@mahindrauniversity.edu.in"},
     {"name": "Ishaan",  "email": "se23ucse048@mahindrauniversity.edu.in"},
     {"name": "Riya",    "email": "se23ucse082@mahindrauniversity.edu.in"},
     {"name": "Arjun",   "email": "se23ucse155@mahindrauniversity.edu.in"},
     {"name": "Diya",    "email": "se23ucse099@mahindrauniversity.edu.in"},
+    # — third wave (new) —
+    {"name": "Mihir",   "email": "se23ucse301@mahindrauniversity.edu.in"},
+    {"name": "Sneha",   "email": "se23ucse302@mahindrauniversity.edu.in"},
+    {"name": "Rohan",   "email": "se23ucse303@mahindrauniversity.edu.in"},
+    {"name": "Priya",   "email": "se23ucse304@mahindrauniversity.edu.in"},
+    {"name": "Karan",   "email": "se23ucse305@mahindrauniversity.edu.in"},
 ]
 
 
-# Photo pool by category. Backend accepts http URLs or data:image/...;base64 URLs.
+# --------------------------------------------------------------------------- #
+# Photo pool by category                                                      #
+# --------------------------------------------------------------------------- #
 def _pic(seed: str) -> str:
     return f"https://picsum.photos/seed/{seed}/640/480"
 
 
 PHOTO_POOL: Dict[str, List[str]] = {
-    "textbooks":     [_pic("textbook-a"),     _pic("textbook-b")],
-    "services":      [_pic("services-a"),     _pic("services-b")],
-    "electronics":   [_pic("iphone-a"),       _pic("iphone-b")],
-    "collectibles":  [_pic("jersey-a"),       _pic("jersey-b")],
-    "clothing":      [_pic("clothing-a"),     _pic("clothing-b")],
-    "furniture":     [_pic("furniture-a"),    _pic("furniture-b")],
-    "sports":        [_pic("sports-a"),       _pic("sports-b")],
-    "other":         [_pic("misc-a"),         _pic("misc-b")],
+    "textbooks":    [_pic("textbook-a"),  _pic("textbook-b"),  _pic("textbook-c")],
+    "services":     [_pic("services-a"),  _pic("services-b"),  _pic("services-c")],
+    "electronics":  [_pic("iphone-a"),    _pic("iphone-b"),    _pic("laptop-c")],
+    "collectibles": [_pic("jersey-a"),    _pic("jersey-b"),    _pic("collect-c")],
+    "clothing":     [_pic("clothing-a"),  _pic("clothing-b"),  _pic("clothing-c")],
+    "furniture":    [_pic("furniture-a"), _pic("furniture-b"), _pic("furniture-c")],
+    "sports":       [_pic("sports-a"),    _pic("sports-b"),    _pic("sports-c")],
+    "other":        [_pic("misc-a"),      _pic("misc-b"),      _pic("misc-c")],
 }
 
 
@@ -133,7 +142,6 @@ def ensure_tenant(admin_token: str) -> Dict[str, Any]:
 
 
 def register_or_login(user: Dict[str, Any]) -> str:
-    """Register the user (auto-affiliates via email domain). If already registered, just log in."""
     try:
         resp = post(
             "/auth/register",
@@ -170,7 +178,7 @@ def create_and_open(token: str, owner_name: str, payload: Dict[str, Any]) -> Dic
     title = payload["title"]
     existing = find_my_auction_by_title(token, title)
     if existing:
-        print(f"  - {owner_name}: '{title[:48]}...' already exists ({existing['code']}, status={existing['status']}). Skipping create.")
+        print(f"  - {owner_name}: '{title[:48]}...' already exists ({existing['code']}, status={existing['status']}). Skipping.")
         if existing["status"] not in {"OPEN", "EXTENDED", "AWARDED", "FAILED", "ARCHIVED"}:
             try:
                 opened = post(f"/auctions/{existing['id']}/open", token=token)
@@ -191,7 +199,8 @@ def create_and_open(token: str, owner_name: str, payload: Dict[str, Any]) -> Dic
     return auction
 
 
-def safe_bid(token: str, auction_id: str, body: Dict[str, Any], description: str) -> bool:
+def safe_bid(token: str, auction_id: str, body: Dict[str, Any], description: str, pause: float = 0.3) -> bool:
+    time.sleep(pause)
     try:
         post(f"/auctions/{auction_id}/bids", body, token=token)
         print(f"    -> {description}: OK")
@@ -207,11 +216,16 @@ def safe_bid(token: str, auction_id: str, body: Dict[str, Any], description: str
         ):
             print(f"    -> {description}: skipped ({first})")
             return False
+        if "429" in msg or "too many" in msg.lower():
+            print(f"    -> {description}: rate limited, waiting 20s...")
+            time.sleep(20)
+            return safe_bid(token, auction_id, body, description, pause)
         print(f"    -> {description}: FAILED — {first}")
         return False
 
 
 def safe_watch(token: str, auction_id: str, who: str) -> None:
+    time.sleep(0.2)
     try:
         post(f"/auctions/{auction_id}/watch", token=token)
         print(f"    -> {who} added to watchlist")
@@ -221,6 +235,10 @@ def safe_watch(token: str, auction_id: str, who: str) -> None:
             print(f"    -> {who} already watching")
         elif "cannot watch your own" in msg:
             print(f"    -> {who}: skipped (own auction)")
+        elif "429" in msg or "too many" in msg:
+            print(f"    -> {who}: rate limited, waiting 15s...")
+            time.sleep(15)
+            safe_watch(token, auction_id, who)
         else:
             print(f"    -> watchlist add failed: {exc}")
 
@@ -236,7 +254,7 @@ def forward(*, title: str, description: str, category: str, condition: str = "go
         "description": description,
         "category": category,
         "condition": condition,
-        "photos": PHOTO_POOL.get(category, PHOTO_POOL["other"]),
+        "photos": PHOTO_POOL.get(category, PHOTO_POOL["other"])[:2],
         "auction_type": "forward",
         "visibility": "public",
         "starting_price": starting_price,
@@ -258,7 +276,7 @@ def reverse(*, title: str, description: str, category: str, condition: str = "go
         "description": description,
         "category": category,
         "condition": condition,
-        "photos": PHOTO_POOL.get(category, PHOTO_POOL["other"]),
+        "photos": PHOTO_POOL.get(category, PHOTO_POOL["other"])[:2],
         "auction_type": "reverse",
         "visibility": "public",
         "starting_price": starting_price,
@@ -278,7 +296,7 @@ def sealed(*, title: str, description: str, category: str, condition: str = "lik
         "description": description,
         "category": category,
         "condition": condition,
-        "photos": PHOTO_POOL.get(category, PHOTO_POOL["other"]),
+        "photos": PHOTO_POOL.get(category, PHOTO_POOL["other"])[:2],
         "auction_type": "sealed_bid",
         "visibility": "public",
         "starting_price": starting_price,
@@ -294,7 +312,7 @@ def dutch(*, title: str, description: str, category: str, condition: str = "good
         "description": description,
         "category": category,
         "condition": condition,
-        "photos": PHOTO_POOL.get(category, PHOTO_POOL["other"]),
+        "photos": PHOTO_POOL.get(category, PHOTO_POOL["other"])[:2],
         "auction_type": "dutch",
         "visibility": "public",
         "starting_price": starting_price,
@@ -306,10 +324,12 @@ def dutch(*, title: str, description: str, category: str, condition: str = "good
 
 
 # --------------------------------------------------------------------------- #
-# Auction roster — owner -> list of auctions to create                        #
+# Auction roster — 30 auctions across all categories and formats              #
 # --------------------------------------------------------------------------- #
 def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
     return {
+
+        # ── VARUN ──────────────────────────────────────────────────────────── #
         "Varun": [
             forward(
                 title="Calculus: Early Transcendentals (Stewart, 8e) — Excellent",
@@ -319,11 +339,19 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
             ),
             sealed(
                 title="Sony WH-1000XM4 wireless headphones",
-                description="Industry-leading noise cancellation. Original carry case included. Sealed bid: one shot per buyer.",
+                description="Industry-leading noise cancellation. Original carry case included. Sealed bid — one shot per buyer.",
                 category="electronics", condition="like_new",
                 starting_price=12000, duration_minutes=360,
             ),
+            forward(
+                title="Mechanical keyboard — Keychron K2 (Brown switches)",
+                description="Used for 6 months. No keycap wear. USB-C cable included.",
+                category="electronics", condition="good",
+                starting_price=3500, increment=150, reserve=5000, duration_minutes=300,
+            ),
         ],
+
+        # ── JOY ────────────────────────────────────────────────────────────── #
         "Joy": [
             reverse(
                 title="Need a freelance editor for 20-page B.Tech project report",
@@ -337,7 +365,15 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="clothing", condition="good",
                 starting_price=2500, increment=100, reserve=3500, duration_minutes=240,
             ),
+            dutch(
+                title="IKEA Kallax 4x4 shelf unit (white, barely used)",
+                description="Assembled once, never moved. Fits 13cm vinyl records. Self-pickup only.",
+                category="furniture", condition="good",
+                starting_price=3500, decrement=100, floor=1800, interval_seconds=60, duration_minutes=360,
+            ),
         ],
+
+        # ── PRANAV ─────────────────────────────────────────────────────────── #
         "Pranav": [
             sealed(
                 title="iPhone 12 (128GB, Blue) — barely used, with original box",
@@ -351,7 +387,15 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="furniture", condition="good",
                 starting_price=4500, decrement=100, floor=2200, interval_seconds=60, duration_minutes=360,
             ),
+            forward(
+                title="Data Structures & Algorithms — CLRS 3rd Edition",
+                description="Spine intact, no writing. Essential for placements.",
+                category="textbooks", condition="good",
+                starting_price=800, increment=50, reserve=1200, duration_minutes=240,
+            ),
         ],
+
+        # ── THARUN ─────────────────────────────────────────────────────────── #
         "Tharun": [
             dutch(
                 title="Vintage IPL signed jersey — collector's piece",
@@ -365,8 +409,15 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="sports", condition="like_new",
                 starting_price=2800, increment=100, reserve=3500, duration_minutes=240,
             ),
+            sealed(
+                title="iPad Air 4th Gen (64GB, Space Grey) with Smart Folio",
+                description="Bought last semester. Battery health 95%. Apple Pencil not included.",
+                category="electronics", condition="like_new",
+                starting_price=35000, duration_minutes=360,
+            ),
         ],
-        # Aarav stays as the primary cross-bidder.
+
+        # ── AANYA ──────────────────────────────────────────────────────────── #
         "Aanya": [
             forward(
                 title="HC Verma Concepts of Physics — Vol 1 + Vol 2 (set)",
@@ -376,11 +427,19 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
             ),
             sealed(
                 title="Zara women's blazer (Size S, beige)",
-                description="Worn for one event. Dry-cleaned. Sealed bid: highest valid offer wins.",
+                description="Worn for one event. Dry-cleaned. Sealed bid — highest valid offer wins.",
                 category="clothing", condition="like_new",
                 starting_price=1500, duration_minutes=360,
             ),
+            reverse(
+                title="Need a photographer for farewell event (3 hours, campus)",
+                description="Looking for someone with a DSLR. Edited photos delivered within 5 days. Lowest bid wins.",
+                category="services",
+                starting_price=2500, decrement=100, duration_minutes=300,
+            ),
         ],
+
+        # ── ISHAAN ─────────────────────────────────────────────────────────── #
         "Ishaan": [
             reverse(
                 title="Need help debugging a React Native app (urgent, 1 week)",
@@ -388,7 +447,15 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="services",
                 starting_price=3000, decrement=100, duration_minutes=240,
             ),
+            forward(
+                title="Logitech MX Master 3 mouse (barely used)",
+                description="Works perfectly. MicroUSB charging cable included. No scratches.",
+                category="electronics", condition="like_new",
+                starting_price=4000, increment=200, reserve=5500, duration_minutes=240,
+            ),
         ],
+
+        # ── RIYA ───────────────────────────────────────────────────────────── #
         "Riya": [
             forward(
                 title="Yamaha FS100C acoustic guitar (with bag and capo)",
@@ -402,7 +469,15 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="sports", condition="like_new",
                 starting_price=8500, decrement=200, floor=5500, interval_seconds=60, duration_minutes=360,
             ),
+            forward(
+                title="Fjällräven Kånken backpack (Navy, 16L)",
+                description="Used for one semester. No stains or tears. Laptop sleeve fits 13 inch.",
+                category="clothing", condition="good",
+                starting_price=2800, increment=100, reserve=4000, duration_minutes=240,
+            ),
         ],
+
+        # ── ARJUN ──────────────────────────────────────────────────────────── #
         "Arjun": [
             sealed(
                 title="Lenovo Legion 5 (Ryzen 5, 16GB, 512SSD, GTX 1650)",
@@ -410,7 +485,15 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="electronics", condition="good",
                 starting_price=42000, duration_minutes=360,
             ),
+            forward(
+                title="Badminton set — Yonex rackets x2 + shuttlecocks",
+                description="Both rackets strung and ready. Comes with carry bag.",
+                category="sports", condition="good",
+                starting_price=1200, increment=50, reserve=1800, duration_minutes=180,
+            ),
         ],
+
+        # ── DIYA ───────────────────────────────────────────────────────────── #
         "Diya": [
             forward(
                 title="Original Marvel comic bundle (Spider-Man, X-Men, 12 issues)",
@@ -418,19 +501,100 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="collectibles", condition="like_new",
                 starting_price=3000, increment=150, reserve=4500, duration_minutes=240,
             ),
+            sealed(
+                title="Canon EOS M50 mirrorless camera (body only)",
+                description="200 shutter actuations. Comes with original box and charger. No lens included.",
+                category="electronics", condition="like_new",
+                starting_price=28000, duration_minutes=360,
+            ),
+        ],
+
+        # ── MIHIR ──────────────────────────────────────────────────────────── #
+        "Mihir": [
+            forward(
+                title="Engineering Mathematics by B.S. Grewal (44th Edition)",
+                description="Clean copy, no annotations. Must-have for first years.",
+                category="textbooks", condition="good",
+                starting_price=300, increment=25, reserve=500, duration_minutes=200,
+            ),
+            dutch(
+                title="Foldable study table with cup holder (hostel size)",
+                description="Bought at the start of year. Minor scuffs on surface. Price drops every minute.",
+                category="furniture", condition="good",
+                starting_price=1800, decrement=50, floor=800, interval_seconds=60, duration_minutes=300,
+            ),
+        ],
+
+        # ── SNEHA ──────────────────────────────────────────────────────────── #
+        "Sneha": [
+            forward(
+                title="H&M women's winter coat (Size M, camel)",
+                description="Wore it twice. Dry-cleaned and stored. Buttons all intact.",
+                category="clothing", condition="like_new",
+                starting_price=1800, increment=100, reserve=2800, duration_minutes=240,
+            ),
+            reverse(
+                title="Looking for a web designer to build my portfolio (static site)",
+                description="5 pages, minimal design, GitHub Pages deployment. Lowest bid wins.",
+                category="services",
+                starting_price=4000, decrement=200, duration_minutes=300,
+            ),
+        ],
+
+        # ── ROHAN ──────────────────────────────────────────────────────────── #
+        "Rohan": [
+            sealed(
+                title="OnePlus Nord CE 2 (128GB, Gray Mirror)",
+                description="9 months old. Screen has no cracks. Original charger included.",
+                category="electronics", condition="good",
+                starting_price=14000, duration_minutes=360,
+            ),
+            forward(
+                title="Cricket bat — SG Sunny Tonny + thigh pad",
+                description="Used for one season. Good for net practice. Grip replaced last month.",
+                category="sports", condition="good",
+                starting_price=1500, increment=100, reserve=2200, duration_minutes=240,
+            ),
+        ],
+
+        # ── PRIYA ──────────────────────────────────────────────────────────── #
+        "Priya": [
+            forward(
+                title="Ukulele — Mahalo MR1 (Soprano) with gig bag",
+                description="Played occasionally. Good for beginners. Tuner included.",
+                category="other", condition="good",
+                starting_price=1200, increment=50, reserve=1800, duration_minutes=200,
+            ),
+            sealed(
+                title="Fossil Gen 5 smartwatch (44mm, smoke stainless)",
+                description="Scratches on bezel only. Battery holds 18 hours. Charger included.",
+                category="electronics", condition="good",
+                starting_price=8000, duration_minutes=360,
+            ),
+        ],
+
+        # ── KARAN ──────────────────────────────────────────────────────────── #
+        "Karan": [
+            dutch(
+                title="Signed Rohit Sharma bat — framed display piece",
+                description="Authenticity certificate included. Not for playing. Price drops every minute.",
+                category="collectibles", condition="like_new",
+                starting_price=8000, decrement=200, floor=4000, interval_seconds=60, duration_minutes=360,
+            ),
+            reverse(
+                title="Need a Python tutor for 4 sessions (data structures focus)",
+                description="Beginner-friendly. Online via Google Meet. Lowest hourly rate wins.",
+                category="services",
+                starting_price=800, decrement=25, duration_minutes=240,
+            ),
         ],
     }
 
 
 # --------------------------------------------------------------------------- #
-# Cross-bid choreography                                                      #
+# Cross-bid choreography — dense, realistic simulation                        #
 # --------------------------------------------------------------------------- #
 def place_cross_bids(tokens: Dict[str, str], auctions: Dict[str, Dict[str, Any]]) -> None:
-    """
-    Map of created auctions → list of bids to place.
-    The auction-key is the LOWER-CASE prefix of the title, just to keep the script
-    readable. We resolve them via `auctions[<full title>]`.
-    """
 
     def at(title_prefix: str) -> Optional[Dict[str, Any]]:
         for full_title, a in auctions.items():
@@ -438,131 +602,314 @@ def place_cross_bids(tokens: Dict[str, str], auctions: Dict[str, Dict[str, Any]]
                 return a
         return None
 
-    # Forward — Calculus (Varun)
+    # ── Forward: Calculus (Varun) — proxy battle ─────────────────────────── #
     a = at("Calculus: Early Transcendentals")
     if a:
         print("  Forward — Calculus (Varun):")
         safe_bid(tokens["Aarav"],  a["id"], {"amount": 600, "proxy_amount": 900}, "Aarav ₹600 + proxy ₹900")
-        safe_bid(tokens["Pranav"], a["id"], {"amount": 800}, "Pranav ₹800 (triggers proxy)")
-        safe_bid(tokens["Joy"],    a["id"], {"amount": 1000}, "Joy ₹1000")
+        safe_bid(tokens["Pranav"], a["id"], {"amount": 800},  "Pranav ₹800 triggers proxy")
+        safe_bid(tokens["Joy"],    a["id"], {"amount": 1000}, "Joy ₹1000 outbids proxy")
         safe_bid(tokens["Aanya"],  a["id"], {"amount": 1100}, "Aanya ₹1100")
+        safe_bid(tokens["Mihir"],  a["id"], {"amount": 1200}, "Mihir ₹1200")
 
-    # Sealed — Sony WH-1000XM4 (Varun)
+    # ── Sealed: Sony XM4 (Varun) ─────────────────────────────────────────── #
     a = at("Sony WH-1000XM4")
     if a:
         print("  Sealed — Sony XM4 (Varun):")
-        safe_bid(tokens["Aarav"], a["id"], {"amount": 13500}, "Aarav sealed ₹13500")
-        safe_bid(tokens["Riya"],  a["id"], {"amount": 14250}, "Riya sealed ₹14250")
-        safe_bid(tokens["Diya"],  a["id"], {"amount": 12800}, "Diya sealed ₹12800")
+        safe_bid(tokens["Aarav"],  a["id"], {"amount": 13500}, "Aarav ₹13500")
+        safe_bid(tokens["Riya"],   a["id"], {"amount": 14250}, "Riya ₹14250")
+        safe_bid(tokens["Diya"],   a["id"], {"amount": 12800}, "Diya ₹12800")
+        safe_bid(tokens["Rohan"],  a["id"], {"amount": 14000}, "Rohan ₹14000")
 
-    # Reverse — Editor (Joy)
+    # ── Forward: Keychron K2 (Varun) ─────────────────────────────────────── #
+    a = at("Mechanical keyboard")
+    if a:
+        print("  Forward — Keychron K2 (Varun):")
+        safe_bid(tokens["Ishaan"], a["id"], {"amount": 3500}, "Ishaan ₹3500")
+        safe_bid(tokens["Karan"],  a["id"], {"amount": 3800}, "Karan ₹3800")
+        safe_bid(tokens["Mihir"],  a["id"], {"amount": 4100, "proxy_amount": 4800}, "Mihir ₹4100 + proxy ₹4800")
+        safe_bid(tokens["Rohan"],  a["id"], {"amount": 4500}, "Rohan ₹4500 triggers proxy")
+
+    # ── Reverse: Editor (Joy) ─────────────────────────────────────────────── #
     a = at("Need a freelance editor")
     if a:
         print("  Reverse — Editing (Joy):")
-        safe_bid(tokens["Aarav"],  a["id"], {"amount": 1300}, "Aarav offers ₹1300")
+        safe_bid(tokens["Aarav"],  a["id"], {"amount": 1300}, "Aarav ₹1300")
         safe_bid(tokens["Tharun"], a["id"], {"amount": 1100}, "Tharun undercuts ₹1100")
         safe_bid(tokens["Varun"],  a["id"], {"amount": 950},  "Varun undercuts ₹950")
         safe_bid(tokens["Ishaan"], a["id"], {"amount": 800},  "Ishaan undercuts ₹800")
+        safe_bid(tokens["Sneha"],  a["id"], {"amount": 750},  "Sneha undercuts ₹750")
 
-    # Forward — Puffer jacket (Joy)
+    # ── Forward: Puffer jacket (Joy) ─────────────────────────────────────── #
     a = at("North Face puffer")
     if a:
         print("  Forward — Puffer jacket (Joy):")
-        safe_bid(tokens["Aarav"], a["id"], {"amount": 2500}, "Aarav ₹2500")
-        safe_bid(tokens["Diya"],  a["id"], {"amount": 2700}, "Diya ₹2700")
-        safe_bid(tokens["Riya"],  a["id"], {"amount": 2900, "proxy_amount": 3400}, "Riya ₹2900 + proxy ₹3400")
+        safe_bid(tokens["Aarav"],  a["id"], {"amount": 2500}, "Aarav ₹2500")
+        safe_bid(tokens["Diya"],   a["id"], {"amount": 2700}, "Diya ₹2700")
+        safe_bid(tokens["Riya"],   a["id"], {"amount": 2900, "proxy_amount": 3400}, "Riya ₹2900 + proxy ₹3400")
+        safe_bid(tokens["Priya"],  a["id"], {"amount": 3100}, "Priya ₹3100 triggers proxy")
 
-    # Sealed — iPhone 12 (Pranav)
+    # ── Dutch: IKEA shelf (Joy) — watchlist only ──────────────────────────── #
+    a = at("IKEA Kallax")
+    if a:
+        print("  Dutch — IKEA shelf (Joy):")
+        safe_watch(tokens["Mihir"],  a["id"], "Mihir")
+        safe_watch(tokens["Sneha"],  a["id"], "Sneha")
+        safe_watch(tokens["Pranav"], a["id"], "Pranav")
+
+    # ── Sealed: iPhone 12 (Pranav) ───────────────────────────────────────── #
     a = at("iPhone 12")
     if a:
         print("  Sealed — iPhone 12 (Pranav):")
-        safe_bid(tokens["Aarav"],  a["id"], {"amount": 30000}, "Aarav sealed ₹30000")
-        safe_bid(tokens["Joy"],    a["id"], {"amount": 32000}, "Joy sealed ₹32000")
-        safe_bid(tokens["Varun"],  a["id"], {"amount": 29500}, "Varun sealed ₹29500")
-        safe_bid(tokens["Aanya"],  a["id"], {"amount": 31500}, "Aanya sealed ₹31500")
-        safe_bid(tokens["Arjun"],  a["id"], {"amount": 29000}, "Arjun sealed ₹29000")
+        safe_bid(tokens["Aarav"],  a["id"], {"amount": 30000}, "Aarav ₹30000")
+        safe_bid(tokens["Joy"],    a["id"], {"amount": 32000}, "Joy ₹32000")
+        safe_bid(tokens["Varun"],  a["id"], {"amount": 29500}, "Varun ₹29500")
+        safe_bid(tokens["Aanya"],  a["id"], {"amount": 31500}, "Aanya ₹31500")
+        safe_bid(tokens["Arjun"],  a["id"], {"amount": 29000}, "Arjun ₹29000")
+        safe_bid(tokens["Karan"],  a["id"], {"amount": 33000}, "Karan ₹33000 — top sealed")
 
-    # Dutch — Study desk (Pranav)  — leave open for someone to ACCEPT in the UI
+    # ── Dutch: Study desk (Pranav) ────────────────────────────────────────── #
     a = at("Mid-century study desk")
     if a:
         print("  Dutch — Study desk (Pranav):")
         safe_watch(tokens["Aarav"],  a["id"], "Aarav")
         safe_watch(tokens["Ishaan"], a["id"], "Ishaan")
+        safe_watch(tokens["Rohan"],  a["id"], "Rohan")
 
-    # Dutch — Vintage IPL jersey (Tharun) — also kept ACCEPT-ready
+    # ── Forward: CLRS textbook (Pranav) ──────────────────────────────────── #
+    a = at("Data Structures & Algorithms")
+    if a:
+        print("  Forward — CLRS (Pranav):")
+        safe_bid(tokens["Mihir"],  a["id"], {"amount": 800},  "Mihir ₹800")
+        safe_bid(tokens["Karan"],  a["id"], {"amount": 900},  "Karan ₹900")
+        safe_bid(tokens["Sneha"],  a["id"], {"amount": 1000, "proxy_amount": 1300}, "Sneha ₹1000 + proxy ₹1300")
+        safe_bid(tokens["Rohan"],  a["id"], {"amount": 1150}, "Rohan ₹1150 triggers proxy")
+
+    # ── Dutch: IPL jersey (Tharun) ────────────────────────────────────────── #
     a = at("Vintage IPL signed jersey")
     if a:
         print("  Dutch — IPL jersey (Tharun):")
-        safe_watch(tokens["Aarav"], a["id"], "Aarav")
-        safe_watch(tokens["Joy"],   a["id"], "Joy")
-        safe_watch(tokens["Diya"],  a["id"], "Diya")
+        safe_watch(tokens["Aarav"],  a["id"], "Aarav")
+        safe_watch(tokens["Joy"],    a["id"], "Joy")
+        safe_watch(tokens["Diya"],   a["id"], "Diya")
+        safe_watch(tokens["Karan"],  a["id"], "Karan")
 
-    # Forward — Tennis racket (Tharun)
+    # ── Forward: Tennis racket (Tharun) ──────────────────────────────────── #
     a = at("Wilson tennis racket")
     if a:
         print("  Forward — Tennis racket (Tharun):")
         safe_bid(tokens["Aarav"],  a["id"], {"amount": 2800}, "Aarav ₹2800")
         safe_bid(tokens["Arjun"],  a["id"], {"amount": 3000}, "Arjun ₹3000")
         safe_bid(tokens["Pranav"], a["id"], {"amount": 3200, "proxy_amount": 3500}, "Pranav ₹3200 + proxy ₹3500")
+        safe_bid(tokens["Rohan"],  a["id"], {"amount": 3400}, "Rohan ₹3400 triggers proxy")
 
-    # Forward — HC Verma set (Aanya)
+    # ── Sealed: iPad Air (Tharun) ─────────────────────────────────────────── #
+    a = at("iPad Air 4th Gen")
+    if a:
+        print("  Sealed — iPad Air (Tharun):")
+        safe_bid(tokens["Riya"],   a["id"], {"amount": 36000}, "Riya ₹36000")
+        safe_bid(tokens["Sneha"],  a["id"], {"amount": 37500}, "Sneha ₹37500")
+        safe_bid(tokens["Priya"],  a["id"], {"amount": 35500}, "Priya ₹35500")
+        safe_bid(tokens["Joy"],    a["id"], {"amount": 38000}, "Joy ₹38000 — top sealed")
+
+    # ── Forward: HC Verma (Aanya) ─────────────────────────────────────────── #
     a = at("HC Verma Concepts")
     if a:
         print("  Forward — HC Verma (Aanya):")
-        safe_bid(tokens["Aarav"], a["id"], {"amount": 400}, "Aarav ₹400")
-        safe_bid(tokens["Joy"],   a["id"], {"amount": 450}, "Joy ₹450")
-        safe_bid(tokens["Diya"],  a["id"], {"amount": 500}, "Diya ₹500")
+        safe_bid(tokens["Aarav"],  a["id"], {"amount": 400}, "Aarav ₹400")
+        safe_bid(tokens["Joy"],    a["id"], {"amount": 450}, "Joy ₹450")
+        safe_bid(tokens["Diya"],   a["id"], {"amount": 500}, "Diya ₹500")
+        safe_bid(tokens["Mihir"],  a["id"], {"amount": 550}, "Mihir ₹550")
 
-    # Sealed — Zara blazer (Aanya)
+    # ── Sealed: Zara blazer (Aanya) ───────────────────────────────────────── #
     a = at("Zara women")
     if a:
         print("  Sealed — Zara blazer (Aanya):")
-        safe_bid(tokens["Riya"], a["id"], {"amount": 1700}, "Riya sealed ₹1700")
-        safe_bid(tokens["Diya"], a["id"], {"amount": 1850}, "Diya sealed ₹1850")
-        safe_bid(tokens["Joy"],  a["id"], {"amount": 1600}, "Joy sealed ₹1600")
+        safe_bid(tokens["Riya"],   a["id"], {"amount": 1700}, "Riya ₹1700")
+        safe_bid(tokens["Diya"],   a["id"], {"amount": 1850}, "Diya ₹1850")
+        safe_bid(tokens["Joy"],    a["id"], {"amount": 1600}, "Joy ₹1600")
+        safe_bid(tokens["Sneha"],  a["id"], {"amount": 2000}, "Sneha ₹2000 — top")
+        safe_bid(tokens["Priya"],  a["id"], {"amount": 1950}, "Priya ₹1950")
 
-    # Reverse — React Native debugging (Ishaan)
+    # ── Reverse: Photographer (Aanya) ─────────────────────────────────────── #
+    a = at("Need a photographer")
+    if a:
+        print("  Reverse — Photographer (Aanya):")
+        safe_bid(tokens["Rohan"],  a["id"], {"amount": 2200}, "Rohan ₹2200")
+        safe_bid(tokens["Karan"],  a["id"], {"amount": 1800}, "Karan undercuts ₹1800")
+        safe_bid(tokens["Mihir"],  a["id"], {"amount": 1500}, "Mihir undercuts ₹1500")
+
+    # ── Reverse: React Native (Ishaan) ───────────────────────────────────── #
     a = at("Need help debugging")
     if a:
         print("  Reverse — RN debug (Ishaan):")
-        safe_bid(tokens["Varun"],  a["id"], {"amount": 2700}, "Varun offers ₹2700")
+        safe_bid(tokens["Varun"],  a["id"], {"amount": 2700}, "Varun ₹2700")
         safe_bid(tokens["Pranav"], a["id"], {"amount": 2300}, "Pranav undercuts ₹2300")
         safe_bid(tokens["Arjun"],  a["id"], {"amount": 2000}, "Arjun undercuts ₹2000")
         safe_bid(tokens["Aarav"],  a["id"], {"amount": 1800}, "Aarav undercuts ₹1800")
 
-    # Forward — Yamaha guitar (Riya)
+    # ── Forward: Logitech MX Master (Ishaan) ─────────────────────────────── #
+    a = at("Logitech MX Master")
+    if a:
+        print("  Forward — MX Master (Ishaan):")
+        safe_bid(tokens["Varun"],  a["id"], {"amount": 4000}, "Varun ₹4000")
+        safe_bid(tokens["Tharun"], a["id"], {"amount": 4400}, "Tharun ₹4400")
+        safe_bid(tokens["Karan"],  a["id"], {"amount": 4800, "proxy_amount": 5400}, "Karan ₹4800 + proxy ₹5400")
+        safe_bid(tokens["Arjun"],  a["id"], {"amount": 5000}, "Arjun ₹5000 triggers proxy")
+
+    # ── Forward: Yamaha guitar (Riya) ─────────────────────────────────────── #
     a = at("Yamaha FS100C")
     if a:
         print("  Forward — Yamaha guitar (Riya):")
-        safe_bid(tokens["Aarav"], a["id"], {"amount": 4500}, "Aarav ₹4500")
-        safe_bid(tokens["Joy"],   a["id"], {"amount": 4900}, "Joy ₹4900")
-        safe_bid(tokens["Diya"],  a["id"], {"amount": 5400, "proxy_amount": 5900}, "Diya ₹5400 + proxy ₹5900")
+        safe_bid(tokens["Aarav"],  a["id"], {"amount": 4500}, "Aarav ₹4500")
+        safe_bid(tokens["Joy"],    a["id"], {"amount": 4900}, "Joy ₹4900")
+        safe_bid(tokens["Diya"],   a["id"], {"amount": 5400, "proxy_amount": 5900}, "Diya ₹5400 + proxy ₹5900")
+        safe_bid(tokens["Priya"],  a["id"], {"amount": 5700}, "Priya ₹5700 triggers proxy")
 
-    # Dutch — Ultraboost (Riya) — ACCEPT-ready
+    # ── Dutch: Ultraboost (Riya) ──────────────────────────────────────────── #
     a = at("Brand-new running shoes")
     if a:
-        print("  Dutch — Ultraboost shoes (Riya):")
+        print("  Dutch — Ultraboost (Riya):")
         safe_watch(tokens["Aarav"],  a["id"], "Aarav")
         safe_watch(tokens["Tharun"], a["id"], "Tharun")
         safe_watch(tokens["Arjun"],  a["id"], "Arjun")
+        safe_watch(tokens["Karan"],  a["id"], "Karan")
 
-    # Sealed — Lenovo Legion (Arjun)
+    # ── Forward: Fjallraven backpack (Riya) ──────────────────────────────── #
+    a = at("Fjällräven")
+    if a:
+        print("  Forward — Kånken backpack (Riya):")
+        safe_bid(tokens["Mihir"],  a["id"], {"amount": 2800}, "Mihir ₹2800")
+        safe_bid(tokens["Sneha"],  a["id"], {"amount": 3000}, "Sneha ₹3000")
+        safe_bid(tokens["Priya"],  a["id"], {"amount": 3200, "proxy_amount": 3800}, "Priya ₹3200 + proxy ₹3800")
+        safe_bid(tokens["Aanya"],  a["id"], {"amount": 3500}, "Aanya ₹3500 triggers proxy")
+
+    # ── Sealed: Lenovo Legion (Arjun) ─────────────────────────────────────── #
     a = at("Lenovo Legion")
     if a:
         print("  Sealed — Lenovo Legion (Arjun):")
-        safe_bid(tokens["Aarav"],  a["id"], {"amount": 44000}, "Aarav sealed ₹44000")
-        safe_bid(tokens["Pranav"], a["id"], {"amount": 45500}, "Pranav sealed ₹45500")
-        safe_bid(tokens["Varun"],  a["id"], {"amount": 43000}, "Varun sealed ₹43000")
-        safe_bid(tokens["Ishaan"], a["id"], {"amount": 46500}, "Ishaan sealed ₹46500")
+        safe_bid(tokens["Aarav"],  a["id"], {"amount": 44000}, "Aarav ₹44000")
+        safe_bid(tokens["Pranav"], a["id"], {"amount": 45500}, "Pranav ₹45500")
+        safe_bid(tokens["Varun"],  a["id"], {"amount": 43000}, "Varun ₹43000")
+        safe_bid(tokens["Ishaan"], a["id"], {"amount": 46500}, "Ishaan ₹46500 — top")
+        safe_bid(tokens["Rohan"],  a["id"], {"amount": 44500}, "Rohan ₹44500")
 
-    # Forward — Marvel comics (Diya)
+    # ── Forward: Badminton set (Arjun) ───────────────────────────────────── #
+    a = at("Badminton set")
+    if a:
+        print("  Forward — Badminton set (Arjun):")
+        safe_bid(tokens["Tharun"], a["id"], {"amount": 1200}, "Tharun ₹1200")
+        safe_bid(tokens["Rohan"],  a["id"], {"amount": 1350}, "Rohan ₹1350")
+        safe_bid(tokens["Karan"],  a["id"], {"amount": 1500}, "Karan ₹1500")
+        safe_bid(tokens["Mihir"],  a["id"], {"amount": 1700}, "Mihir ₹1700")
+
+    # ── Forward: Marvel comics (Diya) ─────────────────────────────────────── #
     a = at("Original Marvel comic")
     if a:
         print("  Forward — Marvel comics (Diya):")
         safe_bid(tokens["Aarav"],  a["id"], {"amount": 3000}, "Aarav ₹3000")
         safe_bid(tokens["Tharun"], a["id"], {"amount": 3300}, "Tharun ₹3300")
         safe_bid(tokens["Pranav"], a["id"], {"amount": 3600, "proxy_amount": 4200}, "Pranav ₹3600 + proxy ₹4200")
-        safe_bid(tokens["Arjun"],  a["id"], {"amount": 3900}, "Arjun ₹3900 (triggers proxy)")
+        safe_bid(tokens["Arjun"],  a["id"], {"amount": 3900}, "Arjun ₹3900 triggers proxy")
+        safe_bid(tokens["Karan"],  a["id"], {"amount": 4300}, "Karan ₹4300 beats proxy")
+
+    # ── Sealed: Canon M50 (Diya) ──────────────────────────────────────────── #
+    a = at("Canon EOS M50")
+    if a:
+        print("  Sealed — Canon M50 (Diya):")
+        safe_bid(tokens["Varun"],  a["id"], {"amount": 29000}, "Varun ₹29000")
+        safe_bid(tokens["Riya"],   a["id"], {"amount": 30500}, "Riya ₹30500")
+        safe_bid(tokens["Pranav"], a["id"], {"amount": 31000}, "Pranav ₹31000 — top")
+        safe_bid(tokens["Sneha"],  a["id"], {"amount": 28500}, "Sneha ₹28500")
+
+    # ── Forward: Grewal Maths (Mihir) ─────────────────────────────────────── #
+    a = at("Engineering Mathematics")
+    if a:
+        print("  Forward — Grewal Maths (Mihir):")
+        safe_bid(tokens["Aarav"],  a["id"], {"amount": 300}, "Aarav ₹300")
+        safe_bid(tokens["Rohan"],  a["id"], {"amount": 350}, "Rohan ₹350")
+        safe_bid(tokens["Karan"],  a["id"], {"amount": 400}, "Karan ₹400")
+        safe_bid(tokens["Priya"],  a["id"], {"amount": 450}, "Priya ₹450")
+
+    # ── Dutch: Foldable table (Mihir) ─────────────────────────────────────── #
+    a = at("Foldable study table")
+    if a:
+        print("  Dutch — Foldable table (Mihir):")
+        safe_watch(tokens["Sneha"],  a["id"], "Sneha")
+        safe_watch(tokens["Priya"],  a["id"], "Priya")
+        safe_watch(tokens["Aanya"],  a["id"], "Aanya")
+
+    # ── Forward: H&M coat (Sneha) ─────────────────────────────────────────── #
+    a = at("H&M women's winter coat")
+    if a:
+        print("  Forward — H&M coat (Sneha):")
+        safe_bid(tokens["Riya"],   a["id"], {"amount": 1800}, "Riya ₹1800")
+        safe_bid(tokens["Diya"],   a["id"], {"amount": 2000}, "Diya ₹2000")
+        safe_bid(tokens["Priya"],  a["id"], {"amount": 2200, "proxy_amount": 2700}, "Priya ₹2200 + proxy ₹2700")
+        safe_bid(tokens["Aanya"],  a["id"], {"amount": 2500}, "Aanya ₹2500 triggers proxy")
+
+    # ── Reverse: Web designer (Sneha) ─────────────────────────────────────── #
+    a = at("Looking for a web designer")
+    if a:
+        print("  Reverse — Web designer (Sneha):")
+        safe_bid(tokens["Varun"],  a["id"], {"amount": 3600}, "Varun ₹3600")
+        safe_bid(tokens["Ishaan"], a["id"], {"amount": 3000}, "Ishaan undercuts ₹3000")
+        safe_bid(tokens["Arjun"],  a["id"], {"amount": 2400}, "Arjun undercuts ₹2400")
+        safe_bid(tokens["Pranav"], a["id"], {"amount": 2000}, "Pranav undercuts ₹2000")
+
+    # ── Sealed: OnePlus Nord (Rohan) ──────────────────────────────────────── #
+    a = at("OnePlus Nord")
+    if a:
+        print("  Sealed — OnePlus Nord (Rohan):")
+        safe_bid(tokens["Mihir"],  a["id"], {"amount": 14500}, "Mihir ₹14500")
+        safe_bid(tokens["Karan"],  a["id"], {"amount": 15200}, "Karan ₹15200")
+        safe_bid(tokens["Tharun"], a["id"], {"amount": 14000}, "Tharun ₹14000")
+        safe_bid(tokens["Aarav"],  a["id"], {"amount": 15800}, "Aarav ₹15800 — top")
+
+    # ── Forward: Cricket bat (Rohan) ──────────────────────────────────────── #
+    a = at("Cricket bat")
+    if a:
+        print("  Forward — Cricket bat (Rohan):")
+        safe_bid(tokens["Tharun"], a["id"], {"amount": 1500}, "Tharun ₹1500")
+        safe_bid(tokens["Arjun"],  a["id"], {"amount": 1700}, "Arjun ₹1700")
+        safe_bid(tokens["Karan"],  a["id"], {"amount": 1900, "proxy_amount": 2200}, "Karan ₹1900 + proxy ₹2200")
+        safe_bid(tokens["Aarav"],  a["id"], {"amount": 2100}, "Aarav ₹2100 triggers proxy")
+
+    # ── Forward: Ukulele (Priya) ──────────────────────────────────────────── #
+    a = at("Ukulele")
+    if a:
+        print("  Forward — Ukulele (Priya):")
+        safe_bid(tokens["Sneha"],  a["id"], {"amount": 1200}, "Sneha ₹1200")
+        safe_bid(tokens["Diya"],   a["id"], {"amount": 1300}, "Diya ₹1300")
+        safe_bid(tokens["Riya"],   a["id"], {"amount": 1450}, "Riya ₹1450")
+        safe_bid(tokens["Mihir"],  a["id"], {"amount": 1600}, "Mihir ₹1600")
+
+    # ── Sealed: Fossil watch (Priya) ──────────────────────────────────────── #
+    a = at("Fossil Gen 5")
+    if a:
+        print("  Sealed — Fossil watch (Priya):")
+        safe_bid(tokens["Varun"],  a["id"], {"amount": 8500},  "Varun ₹8500")
+        safe_bid(tokens["Ishaan"], a["id"], {"amount": 9000},  "Ishaan ₹9000")
+        safe_bid(tokens["Rohan"],  a["id"], {"amount": 9500},  "Rohan ₹9500")
+        safe_bid(tokens["Arjun"],  a["id"], {"amount": 10000}, "Arjun ₹10000 — top")
+
+    # ── Dutch: Rohit bat (Karan) ──────────────────────────────────────────── #
+    a = at("Signed Rohit Sharma bat")
+    if a:
+        print("  Dutch — Rohit bat (Karan):")
+        safe_watch(tokens["Tharun"], a["id"], "Tharun")
+        safe_watch(tokens["Aarav"],  a["id"], "Aarav")
+        safe_watch(tokens["Arjun"],  a["id"], "Arjun")
+        safe_watch(tokens["Diya"],   a["id"], "Diya")
+
+    # ── Reverse: Python tutor (Karan) ─────────────────────────────────────── #
+    a = at("Need a Python tutor")
+    if a:
+        print("  Reverse — Python tutor (Karan):")
+        safe_bid(tokens["Varun"],  a["id"], {"amount": 700}, "Varun ₹700")
+        safe_bid(tokens["Pranav"], a["id"], {"amount": 600}, "Pranav undercuts ₹600")
+        safe_bid(tokens["Ishaan"], a["id"], {"amount": 500}, "Ishaan undercuts ₹500")
+        safe_bid(tokens["Mihir"],  a["id"], {"amount": 450}, "Mihir undercuts ₹450")
 
 
 # --------------------------------------------------------------------------- #
@@ -582,12 +929,12 @@ def main() -> None:
     print("\n[2/5] Ensuring Mahindra University tenant exists...")
     ensure_tenant(admin_token)
 
-    print("\n[3/5] Registering + verifying users (10 total)...")
+    print("\n[3/5] Registering + verifying users (15 total)...")
     tokens: Dict[str, str] = {}
     for u in USERS:
         tokens[u["name"]] = register_or_login(u)
 
-    print("\n[4/5] Creating auctions for each seller (multiple formats)...")
+    print("\n[4/5] Creating auctions for each seller (30 auctions, all formats)...")
     roster = auction_roster()
     auctions: Dict[str, Dict[str, Any]] = {}
     for owner, items in roster.items():
@@ -599,14 +946,12 @@ def main() -> None:
             a = create_and_open(tokens[owner], owner, payload)
             auctions[a["title"]] = a
 
-    # Brief pause so timers initialize cleanly.
     time.sleep(1)
 
-    print("\n[5/5] Placing cross-bids and watchlist entries...")
+    print("\n[5/5] Placing cross-bids and watchlist entries (dense simulation)...")
     place_cross_bids(tokens, auctions)
 
-    print("\n  Bonus watchlist entries for variety...")
-    # Sprinkle a few extra watch entries so the watchlist tabs aren't sparse.
+    print("\n  Bonus watchlist entries...")
     misc_watch_targets = [
         ("Aarav",  "Sony WH-1000XM4"),
         ("Aanya",  "iPhone 12"),
@@ -614,6 +959,11 @@ def main() -> None:
         ("Riya",   "Original Marvel comic"),
         ("Diya",   "Need help debugging"),
         ("Joy",    "Lenovo Legion"),
+        ("Karan",  "Yamaha FS100C"),
+        ("Priya",  "Calculus: Early Transcendentals"),
+        ("Sneha",  "Canon EOS M50"),
+        ("Rohan",  "HC Verma Concepts"),
+        ("Mihir",  "iPad Air 4th Gen"),
     ]
     for who, title_prefix in misc_watch_targets:
         match = next(
@@ -621,7 +971,7 @@ def main() -> None:
             None,
         )
         if match and who in tokens:
-            safe_watch(tokens[who], match["id"], f"{who} ({title_prefix[:24]})")
+            safe_watch(tokens[who], match["id"], f"{who} ({title_prefix[:28]})")
 
     print("\n== DONE ==")
     print("Login at http://localhost:3000/login with any of these accounts (password: Password123!):")
@@ -629,7 +979,7 @@ def main() -> None:
         print(f"  - {u['name']:<8} {u['email']}")
     print("\nAuction codes for quick lookup:")
     for title, a in auctions.items():
-        print(f"  {a.get('auction_type', '?'):<10} {a.get('code'):<10} {title[:64]}")
+        print(f"  {a.get('auction_type', '?'):<12} {a.get('code'):<12} {title[:60]}")
 
 
 if __name__ == "__main__":
