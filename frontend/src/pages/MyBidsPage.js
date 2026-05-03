@@ -3,6 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import Button from '../components/Button';
 import api from '../lib/api';
+import { payForAuction } from '../lib/payments';
+
+const PAYMENT_STYLE = {
+  UNPAID: { label: 'PAYMENT DUE', color: '#f5c842' },
+  PAYMENT_INITIATED: { label: 'PAYMENT IN PROGRESS', color: '#f5c842' },
+  PAID: { label: 'PAID — IN ESCROW', color: '#22c55e' },
+  RELEASED: { label: 'PAID & RELEASED', color: '#22c55e' },
+};
 
 const STATUS_CONFIG = {
   active: { label: 'WINNING', color: '#22c55e', bg: 'rgba(34,197,94,0.08)', border: 'rgba(34,197,94,0.25)' },
@@ -41,7 +49,7 @@ function getBidStatus(entry) {
   return 'outbid';
 }
 
-function BidCard({ entry, onIncrease, onBidAgain, onView }) {
+function BidCard({ entry, onIncrease, onBidAgain, onView, onPay, paying }) {
   const { bid, auction } = entry;
   const status = getBidStatus(entry);
   const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.active;
@@ -49,39 +57,55 @@ function BidCard({ entry, onIncrease, onBidAgain, onView }) {
   const closesAt = auction?.closes_at || auction?.end_time;
   const remaining = closesAt ? timeLeft(closesAt) : null;
 
+  const isWon = status === 'won';
+  const paymentStatus = (auction?.payment_status || (isWon ? 'UNPAID' : null));
+  const paymentCfg = paymentStatus ? PAYMENT_STYLE[paymentStatus] : null;
+  const needsPayment = isWon && (paymentStatus === 'UNPAID' || paymentStatus === 'PAYMENT_INITIATED');
+
   return (
     <div style={{
       background: '#111', border: `1px solid ${cfg.border}`,
       marginBottom: '12px', overflow: 'hidden',
     }}>
       {/* Status bar */}
-      <div style={{ background: cfg.bg, borderBottom: `1px solid ${cfg.border}`, padding: '8px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px', letterSpacing: '0.15em', color: cfg.color }}>
+      <div style={{ background: cfg.bg, borderBottom: `1px solid ${cfg.border}`, padding: '10px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+        <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.15em', color: cfg.color }}>
           {cfg.label}
+          {paymentCfg && (
+            <>
+              <span style={{ color: '#333', margin: '0 10px' }}>·</span>
+              <span style={{ color: paymentCfg.color }}>{paymentCfg.label}</span>
+            </>
+          )}
         </span>
         {remaining && (
-          <span style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#555' }}>{remaining}</span>
+          <span style={{ fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#888' }}>{remaining}</span>
         )}
       </div>
 
       <div style={{ padding: '16px 20px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px' }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '18px', letterSpacing: '0.05em', color: '#fff', marginBottom: '4px' }}>
+          <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '20px', letterSpacing: '0.05em', color: '#fff', marginBottom: '4px' }}>
             {auction?.title || 'Unknown Auction'}
           </div>
-          <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#555', marginBottom: '8px' }}>
+          <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#777', marginBottom: '10px' }}>
             {auction?.auction_type?.toUpperCase() || 'FORWARD'} AUCTION
             {auction?.category && ` · ${auction.category.toUpperCase()}`}
           </div>
           <div style={{ display: 'flex', gap: '20px' }}>
             <div>
-              <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '10px', letterSpacing: '0.12em', color: '#444', marginBottom: '2px' }}>YOUR BID</div>
-              <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '20px', color: '#fff' }}>{bid?.amount != null ? `₹${bid.amount.toFixed(2)}` : '—'}</div>
+              <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '11px', letterSpacing: '0.12em', color: '#666', marginBottom: '2px' }}>YOUR BID</div>
+              <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '22px', color: '#fff' }}>{bid?.amount != null ? `₹${bid.amount.toFixed(2)}` : '—'}</div>
             </div>
-            {auction?.current_price != null && (
+            {isWon && auction?.winning_amount != null ? (
               <div>
-                <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '10px', letterSpacing: '0.12em', color: '#444', marginBottom: '2px' }}>CURRENT</div>
-                <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '20px', color: cfg.color }}>₹{auction.current_price.toFixed(2)}</div>
+                <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '11px', letterSpacing: '0.12em', color: '#666', marginBottom: '2px' }}>WINNING PRICE</div>
+                <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '22px', color: '#f5c842' }}>₹{Number(auction.winning_amount).toFixed(2)}</div>
+              </div>
+            ) : auction?.current_price != null && (
+              <div>
+                <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '11px', letterSpacing: '0.12em', color: '#666', marginBottom: '2px' }}>CURRENT</div>
+                <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '22px', color: cfg.color }}>₹{auction.current_price.toFixed(2)}</div>
               </div>
             )}
           </div>
@@ -98,7 +122,17 @@ function BidCard({ entry, onIncrease, onBidAgain, onView }) {
               BID AGAIN
             </Button>
           )}
-          <Button onClick={() => onView?.(entry)} variant="ghost" size="sm" style={{ fontSize: '11px', justifyContent: 'flex-end' }}>
+          {needsPayment && (
+            <Button
+              onClick={() => onPay(entry)}
+              disabled={paying}
+              size="sm"
+              style={{ fontSize: '13px', padding: '9px 18px' }}
+            >
+              {paying ? 'OPENING…' : `PAY ₹${Number(auction?.winning_amount || 0).toFixed(0)}`}
+            </Button>
+          )}
+          <Button onClick={() => onView?.(entry)} variant="ghost" size="sm" style={{ fontSize: '12px', justifyContent: 'flex-end' }}>
             VIEW AUCTION →
           </Button>
         </div>
@@ -194,6 +228,8 @@ export default function MyBidsPage() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('active');
   const [modal, setModal] = useState(null);
+  const [payingId, setPayingId] = useState(null);
+  const [payError, setPayError] = useState('');
 
   const fetchData = async () => {
     try {
@@ -207,6 +243,21 @@ export default function MyBidsPage() {
   };
 
   useEffect(() => { fetchData(); }, []);
+
+  const handlePay = async (entry) => {
+    if (!entry?.auction?.id) return;
+    setPayError('');
+    setPayingId(entry.auction.id);
+    try {
+      await payForAuction({ auctionId: entry.auction.id, onSuccess: fetchData });
+    } catch (err) {
+      if (err?.message && err.message !== 'Payment cancelled') {
+        setPayError(err.message);
+      }
+    } finally {
+      setPayingId(null);
+    }
+  };
 
   const allBids = data?.bid_history || [];
   const active = allBids.filter(e => e.result === 'active');
@@ -288,6 +339,11 @@ export default function MyBidsPage() {
           </div>
         ) : (
           <div>
+            {payError && (
+              <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', padding: '10px 14px', marginBottom: '16px', fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#ef4444' }}>
+                {payError}
+              </div>
+            )}
             {displayed.map((entry, i) => (
               <BidCard
                 key={`${entry.bid?.id || i}`}
@@ -295,6 +351,8 @@ export default function MyBidsPage() {
                 onIncrease={e => setModal({ type: 'increase', entry: e })}
                 onBidAgain={e => navigate(`/auctions/${e.auction?.id}`)}
                 onView={e => navigate(`/auctions/${e.auction?.id}`)}
+                onPay={handlePay}
+                paying={payingId === entry?.auction?.id}
               />
             ))}
           </div>

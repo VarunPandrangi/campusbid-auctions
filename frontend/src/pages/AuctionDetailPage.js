@@ -4,6 +4,7 @@ import Layout from '../components/Layout';
 import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
+import { payForAuction } from '../lib/payments';
 
 // ── constants ──
 const ACTIVE_STATUSES = ['OPEN', 'EXTENDED'];
@@ -813,6 +814,82 @@ function EditDescriptionModal({ auction, onClose, onSaved }) {
   );
 }
 
+// ── Payment block (winner pays, seller sees status) ──
+function PaymentBlock({ auction, currentUserId, onPaid }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  if (auction.status !== 'AWARDED') return null;
+  const isWinner = currentUserId && currentUserId === auction.winner_id;
+  const isSeller = currentUserId && currentUserId === auction.seller_id;
+  if (!isWinner && !isSeller) return null;
+
+  const status = auction.payment_status || 'UNPAID';
+
+  const handlePay = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      await payForAuction({ auctionId: auction.id, onSuccess: onPaid });
+    } catch (err) {
+      if (err?.message && err.message !== 'Payment cancelled') {
+        setError(err.message);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Visual presets per state
+  const palette = {
+    UNPAID: { color: '#f5c842', bg: 'rgba(245,200,66,0.08)', border: 'rgba(245,200,66,0.3)' },
+    PAYMENT_INITIATED: { color: '#f5c842', bg: 'rgba(245,200,66,0.08)', border: 'rgba(245,200,66,0.3)' },
+    PAID: { color: '#22c55e', bg: 'rgba(34,197,94,0.08)', border: 'rgba(34,197,94,0.3)' },
+    RELEASED: { color: '#22c55e', bg: 'rgba(34,197,94,0.08)', border: 'rgba(34,197,94,0.3)' },
+  }[status] || { color: '#888', bg: 'rgba(255,255,255,0.04)', border: '#333' };
+
+  let label = '';
+  let body = '';
+  if (isWinner) {
+    if (status === 'UNPAID') { label = 'PAYMENT DUE'; body = `Pay ${formatRupees(auction.winning_amount)} to confirm your win.`; }
+    else if (status === 'PAYMENT_INITIATED') { label = 'PAYMENT IN PROGRESS'; body = 'Finish or retry the payment to complete your win.'; }
+    else if (status === 'PAID') { label = 'PAID'; body = 'Funds are held by CampusBid until the review window closes.'; }
+    else if (status === 'RELEASED') { label = 'PAID & RELEASED'; body = 'Funds have been released to the seller.'; }
+  } else if (isSeller) {
+    if (status === 'UNPAID') { label = 'AWAITING PAYMENT'; body = 'The buyer has not paid yet.'; }
+    else if (status === 'PAYMENT_INITIATED') { label = 'AWAITING PAYMENT'; body = 'The buyer has started a payment.'; }
+    else if (status === 'PAID') { label = 'PAID — IN ESCROW'; body = `${formatRupees(auction.winning_amount)} received. Funds release after the review window.`; }
+    else if (status === 'RELEASED') { label = 'FUNDS RELEASED'; body = `${formatRupees(auction.winning_amount)} has been released to you.`; }
+  }
+
+  return (
+    <div style={{
+      marginTop: '14px', padding: '14px 16px',
+      background: palette.bg, border: `1px solid ${palette.border}`,
+    }}>
+      <div style={{
+        fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px',
+        letterSpacing: '0.18em', color: palette.color, marginBottom: '6px',
+      }}>
+        {label}
+      </div>
+      <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#bbb', marginBottom: isWinner && (status === 'UNPAID' || status === 'PAYMENT_INITIATED') ? '12px' : 0 }}>
+        {body}
+      </div>
+      {isWinner && (status === 'UNPAID' || status === 'PAYMENT_INITIATED') && (
+        <Button onClick={handlePay} disabled={busy} fullWidth style={{ fontSize: '15px' }}>
+          {busy ? 'OPENING CHECKOUT…' : `PAY ${formatRupees(auction.winning_amount)}`}
+        </Button>
+      )}
+      {error && (
+        <div style={{ marginTop: '8px', fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#ef4444' }}>
+          {error}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Review CTA (winner ↔ seller after AWARDED, within unlock/lock window) ──
 function ReviewSection({ auction, currentUserId, now, onSubmitted }) {
   const visible = auction.status === 'AWARDED' && auction.review_unlock_at && auction.review_lock_at;
@@ -1281,6 +1358,11 @@ export default function AuctionDetailPage() {
                   <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#666', marginTop: '6px' }}>
                     Closed {auction.closed_at ? relativeTime(auction.closed_at, now) : 'recently'}.
                   </div>
+                  <PaymentBlock
+                    auction={auction}
+                    currentUserId={user?.id}
+                    onPaid={() => load({ silent: true })}
+                  />
                 </div>
               ) : ['FAILED', 'CANCELLED', 'ARCHIVED'].includes(status) ? (
                 <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#888' }}>

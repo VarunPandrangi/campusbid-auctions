@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 import asyncio
 import base64
 import hashlib
+import hmac
 import jwt
 import logging
 import os
@@ -70,6 +71,19 @@ FERNET_KEY = base64.urlsafe_b64encode(hashlib.sha256(JWT_SECRET.encode()).digest
 fernet = Fernet(FERNET_KEY)
 LISTING_CACHE: Dict[str, Dict[str, Any]] = {}
 LISTING_CACHE_TTL_SECONDS = 300
+
+# ── Razorpay (test mode by default) ──
+RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
+RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
+RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "")
+razorpay_client = None
+if RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET:
+    try:
+        import razorpay  # type: ignore
+        razorpay_client = razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
+    except Exception as exc:  # pragma: no cover
+        logging.getLogger(__name__).warning("Razorpay client init failed: %s", exc)
+        razorpay_client = None
 
 
 AUCTION_LOCKS: Dict[str, asyncio.Lock] = {}
@@ -958,7 +972,7 @@ async def close_auction(auction_id: str, actor_id: Optional[str] = None) -> Dict
     elif auction.get("auction_type") == "dutch":
         reason = auction.get("failure_reason", "NO_ACCEPTANCE")
 
-    updates = {"status": status, "closed_at": now_utc(), "updated_at": now_utc(), "winner_id": winner_id, "winning_amount": amount, "failure_reason": reason, "review_unlock_at": now_utc() + timedelta(hours=1), "review_lock_at": now_utc() + timedelta(days=30), "reserve_met": status == "AWARDED"}
+    updates = {"status": status, "closed_at": now_utc(), "updated_at": now_utc(), "winner_id": winner_id, "winning_amount": amount, "failure_reason": reason, "review_unlock_at": now_utc() + timedelta(hours=1), "review_lock_at": now_utc() + timedelta(days=30), "reserve_met": status == "AWARDED", "payment_status": "UNPAID" if status == "AWARDED" else None}
     await db.auctions.update_one({"id": auction_id}, {"$set": updates})
     await audit("AUCTION_AWARDED" if status == "AWARDED" else "AUCTION_FAILED", actor_id, "auction", auction_id, updates)
     if status == "AWARDED":
@@ -1922,7 +1936,7 @@ async def accept_dutch(auction_id: str, user: Dict[str, Any] = Depends(get_curre
         bid = await record_bid(auction, user["id"], price, "dutch_accept")
         await db.auctions.update_one({"id": auction_id}, {"$set": {"status": "CLOSED", "closed_at": now_utc(), "updated_at": now_utc()}})
         await audit("AUCTION_CLOSED", user["id"], "auction", auction_id, {"status": "CLOSED", "reason": "DUTCH_ACCEPT"})
-        await db.auctions.update_one({"id": auction_id}, {"$set": {"status": "AWARDED", "winner_id": user["id"], "winning_amount": price, "closed_at": now_utc(), "review_unlock_at": now_utc() + timedelta(hours=1), "review_lock_at": now_utc() + timedelta(days=30), "reserve_met": True}})
+        await db.auctions.update_one({"id": auction_id}, {"$set": {"status": "AWARDED", "winner_id": user["id"], "winning_amount": price, "closed_at": now_utc(), "review_unlock_at": now_utc() + timedelta(hours=1), "review_lock_at": now_utc() + timedelta(days=30), "reserve_met": True, "payment_status": "UNPAID"}})
         await audit("DUTCH_ACCEPTED", user["id"], "auction", auction_id, {"price": price})
         await notify(auction["seller_id"], "Dutch auction accepted", f"{auction['title']} accepted at â‚¹{price:g}", auction_id, "high")
         await notify(user["id"], "You won a Dutch auction", f"Accepted at server price â‚¹{price:g}", auction_id, "high")
@@ -2533,6 +2547,268 @@ async def unread_notification_count(user: Dict[str, Any] = Depends(get_current_u
     """Plan §6.9/US39: Lightweight endpoint for unread notification badge count."""
     count = await db.notifications.count_documents({"user_id": user["id"], "read": False})
     return {"unread": count}
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# Payments (Razorpay, platform-escrow model)
+#
+# Flow: winner clicks Pay Now → backend creates a Razorpay Order →
+# Razorpay Checkout (frontend) collects money → frontend posts back signed
+# verification payload → auction.payment_status flips to PAID. A webhook
+# also flips the same field independently in case the user closes the tab.
+# Admin manually releases funds after the review window.
+# ──────────────────────────────────────────────────────────────────────────
+
+
+class PaymentVerifyIn(BaseModel):
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str
+
+
+def _ensure_razorpay_configured():
+    if razorpay_client is None:
+        raise HTTPException(status_code=503, detail="Payment gateway is not configured on the server")
+
+
+@api_router.post("/auctions/{auction_id}/payment/order")
+async def create_payment_order(auction_id: str, user: Dict[str, Any] = Depends(get_current_user)):
+    """Winner-only: create a Razorpay Order for the winning_amount."""
+    _ensure_razorpay_configured()
+    auction = await db.auctions.find_one({"id": auction_id}, {"_id": 0})
+    if not auction:
+        raise HTTPException(status_code=404, detail="Auction not found")
+    if auction.get("status") != "AWARDED":
+        raise HTTPException(status_code=400, detail="Auction is not awarded yet")
+    if auction.get("winner_id") != user["id"]:
+        raise HTTPException(status_code=403, detail="Only the winner can pay for this auction")
+    if auction.get("payment_status") in ("PAID", "RELEASED"):
+        raise HTTPException(status_code=400, detail="This auction is already paid")
+    amount = auction.get("winning_amount")
+    if amount is None or float(amount) <= 0:
+        raise HTTPException(status_code=400, detail="Winning amount missing — cannot start payment")
+    amount_paise = int(round(float(amount) * 100))
+
+    rzp_order = razorpay_client.order.create({
+        "amount": amount_paise,
+        "currency": "INR",
+        "receipt": f"auc_{auction_id[:24]}",
+        "notes": {
+            "auction_id": auction_id,
+            "winner_id": user["id"],
+            "seller_id": auction.get("seller_id", ""),
+            "auction_title": (auction.get("title") or "")[:200],
+        },
+    })
+
+    payment_doc = {
+        "id": str(uuid.uuid4()),
+        "auction_id": auction_id,
+        "tenant_id": auction.get("tenant_id"),
+        "payer_id": user["id"],
+        "seller_id": auction.get("seller_id"),
+        "amount": float(amount),
+        "currency": "INR",
+        "razorpay_order_id": rzp_order["id"],
+        "razorpay_payment_id": None,
+        "status": "INITIATED",
+        "created_at": now_utc(),
+        "paid_at": None,
+        "released_at": None,
+    }
+    await db.payments.insert_one(payment_doc)
+    await db.auctions.update_one(
+        {"id": auction_id},
+        {"$set": {"payment_status": "PAYMENT_INITIATED", "updated_at": now_utc()}},
+    )
+    await audit("PAYMENT_INITIATED", user["id"], "auction", auction_id, {
+        "razorpay_order_id": rzp_order["id"], "amount": float(amount),
+    })
+
+    return {
+        "razorpay_order_id": rzp_order["id"],
+        "amount": amount_paise,
+        "currency": "INR",
+        "key_id": RAZORPAY_KEY_ID,
+        "auction_title": auction.get("title"),
+    }
+
+
+@api_router.post("/auctions/{auction_id}/payment/verify")
+async def verify_payment(auction_id: str, data: PaymentVerifyIn, user: Dict[str, Any] = Depends(get_current_user)):
+    """Frontend calls this from Razorpay Checkout's success handler."""
+    _ensure_razorpay_configured()
+    auction = await db.auctions.find_one({"id": auction_id}, {"_id": 0})
+    if not auction:
+        raise HTTPException(status_code=404, detail="Auction not found")
+    if auction.get("winner_id") != user["id"]:
+        raise HTTPException(status_code=403, detail="Only the winner can verify this payment")
+
+    payment = await db.payments.find_one({"razorpay_order_id": data.razorpay_order_id, "auction_id": auction_id}, {"_id": 0})
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment record not found")
+
+    try:
+        razorpay_client.utility.verify_payment_signature({
+            "razorpay_order_id": data.razorpay_order_id,
+            "razorpay_payment_id": data.razorpay_payment_id,
+            "razorpay_signature": data.razorpay_signature,
+        })
+    except Exception:
+        await db.payments.update_one(
+            {"id": payment["id"]},
+            {"$set": {"status": "FAILED", "failure_reason": "BAD_SIGNATURE"}},
+        )
+        raise HTTPException(status_code=400, detail="Invalid payment signature")
+
+    await db.payments.update_one(
+        {"id": payment["id"]},
+        {"$set": {
+            "razorpay_payment_id": data.razorpay_payment_id,
+            "razorpay_signature": data.razorpay_signature,
+            "status": "CAPTURED",
+            "paid_at": now_utc(),
+        }},
+    )
+    if auction.get("payment_status") not in ("PAID", "RELEASED"):
+        await db.auctions.update_one(
+            {"id": auction_id},
+            {"$set": {"payment_status": "PAID", "paid_at": now_utc(), "updated_at": now_utc()}},
+        )
+        await notify(
+            auction.get("seller_id"),
+            "Payment received",
+            f"The buyer paid ₹{float(auction.get('winning_amount') or 0):g} for {auction.get('title','this auction')}. Funds release after the review window.",
+            auction_id, "high",
+        )
+        await notify(
+            user["id"],
+            "Payment confirmed",
+            f"You paid ₹{float(auction.get('winning_amount') or 0):g} for {auction.get('title','this auction')}.",
+            auction_id, "normal",
+        )
+    await audit("PAYMENT_CAPTURED", user["id"], "auction", auction_id, {
+        "razorpay_payment_id": data.razorpay_payment_id, "amount": float(payment.get("amount") or 0),
+    })
+    return {"ok": True, "payment_status": "PAID"}
+
+
+@api_router.post("/payments/webhook")
+async def razorpay_webhook(request: Request):
+    """Authoritative state-change source. Configure URL in Razorpay dashboard."""
+    body = await request.body()
+    signature = request.headers.get("x-razorpay-signature", "")
+    if RAZORPAY_WEBHOOK_SECRET:
+        expected = hmac.new(
+            RAZORPAY_WEBHOOK_SECRET.encode("utf-8"),
+            body,
+            hashlib.sha256,
+        ).hexdigest()
+        if not hmac.compare_digest(expected, signature):
+            raise HTTPException(status_code=400, detail="Bad webhook signature")
+
+    try:
+        event = json.loads(body or b"{}")
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=400, detail="Invalid webhook payload")
+
+    event_type = event.get("event")
+    payment_entity = (((event.get("payload") or {}).get("payment") or {}).get("entity") or {})
+    rp_order_id = payment_entity.get("order_id")
+    if not rp_order_id:
+        return {"ok": True, "ignored": True}
+
+    payment = await db.payments.find_one({"razorpay_order_id": rp_order_id}, {"_id": 0})
+    if not payment:
+        return {"ok": True, "ignored": "unknown_order"}
+
+    if event_type in ("payment.captured", "order.paid") and payment.get("status") != "CAPTURED":
+        await db.payments.update_one(
+            {"id": payment["id"]},
+            {"$set": {
+                "razorpay_payment_id": payment_entity.get("id") or payment.get("razorpay_payment_id"),
+                "status": "CAPTURED",
+                "paid_at": now_utc(),
+            }},
+        )
+        await db.auctions.update_one(
+            {"id": payment["auction_id"], "payment_status": {"$nin": ["PAID", "RELEASED"]}},
+            {"$set": {"payment_status": "PAID", "paid_at": now_utc(), "updated_at": now_utc()}},
+        )
+        await audit("PAYMENT_WEBHOOK_CAPTURED", None, "auction", payment["auction_id"], {
+            "razorpay_order_id": rp_order_id, "event": event_type,
+        })
+    elif event_type == "payment.failed":
+        await db.payments.update_one(
+            {"id": payment["id"]},
+            {"$set": {
+                "status": "FAILED",
+                "failure_reason": payment_entity.get("error_description") or "FAILED",
+            }},
+        )
+        # Revert auction payment_status to UNPAID so the buyer can retry.
+        await db.auctions.update_one(
+            {"id": payment["auction_id"], "payment_status": "PAYMENT_INITIATED"},
+            {"$set": {"payment_status": "UNPAID", "updated_at": now_utc()}},
+        )
+        await audit("PAYMENT_WEBHOOK_FAILED", None, "auction", payment["auction_id"], {
+            "razorpay_order_id": rp_order_id,
+        })
+    return {"ok": True}
+
+
+@api_router.get("/auctions/{auction_id}/payments")
+async def list_auction_payments(auction_id: str, user: Dict[str, Any] = Depends(get_current_user)):
+    """Buyer / seller / admin can read payment attempts for an auction."""
+    auction = await db.auctions.find_one({"id": auction_id}, {"_id": 0})
+    if not auction:
+        raise HTTPException(status_code=404, detail="Auction not found")
+    is_admin = user.get("role") in ("platform_admin", "university_admin")
+    if not is_admin and user["id"] not in (auction.get("winner_id"), auction.get("seller_id")):
+        raise HTTPException(status_code=403, detail="Not allowed")
+    rows = await db.payments.find({"auction_id": auction_id}, {"_id": 0}).sort("created_at", -1).to_list(50)
+    return serialize(rows)
+
+
+@api_router.get("/admin/payments/awaiting-release")
+async def admin_payments_awaiting_release(admin: Dict[str, Any] = Depends(get_current_user)):
+    """Admin queue: auctions that are PAID but funds not yet released to seller."""
+    require_admin(admin)
+    rows = await db.auctions.find(
+        {"payment_status": "PAID"},
+        {"_id": 0, "id": 1, "title": 1, "winner_id": 1, "seller_id": 1, "winning_amount": 1, "tenant_id": 1, "paid_at": 1, "review_unlock_at": 1, "review_lock_at": 1},
+    ).sort("paid_at", 1).to_list(200)
+    return serialize(rows)
+
+
+@api_router.post("/admin/auctions/{auction_id}/release-funds")
+async def admin_release_funds(auction_id: str, admin: Dict[str, Any] = Depends(get_current_user)):
+    """Mark escrowed funds as released to the seller (after manual UPI/IMPS payout)."""
+    require_admin(admin)
+    auction = await db.auctions.find_one({"id": auction_id}, {"_id": 0})
+    if not auction:
+        raise HTTPException(status_code=404, detail="Auction not found")
+    if auction.get("payment_status") != "PAID":
+        raise HTTPException(status_code=400, detail="Auction is not in PAID state")
+    await db.auctions.update_one(
+        {"id": auction_id},
+        {"$set": {"payment_status": "RELEASED", "released_at": now_utc(), "updated_at": now_utc()}},
+    )
+    await db.payments.update_many(
+        {"auction_id": auction_id, "status": "CAPTURED"},
+        {"$set": {"released_at": now_utc(), "released_by": admin["id"]}},
+    )
+    if auction.get("seller_id"):
+        await notify(
+            auction["seller_id"],
+            "Funds released",
+            f"₹{float(auction.get('winning_amount') or 0):g} for {auction.get('title','your auction')} has been released.",
+            auction_id, "high",
+        )
+    await audit("FUNDS_RELEASED", admin["id"], "auction", auction_id, {
+        "amount": float(auction.get("winning_amount") or 0),
+    })
+    return {"message": "Funds marked as released"}
 
 
 app.include_router(api_router)
