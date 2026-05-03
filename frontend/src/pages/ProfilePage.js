@@ -11,20 +11,33 @@ import {
   AvatarImage,
 } from '@/components/ui/avatar';
 
-// ── preset avatars (DiceBear, no auth required) ──
+// ── preset avatars (Naruto characters, proxied for cross-origin compatibility) ──
+// Source: Narutopedia (Fandom). The Fandom CDN returns images with a strict
+// Content-Security-Policy and an "inline; filename=*.webp" disposition that
+// trips Firefox's Opaque Response Blocking when used cross-origin. We route
+// through images.weserv.nl (a free, well-known image proxy) which strips the
+// CSP and serves the bytes with a clean Content-Type, so browsers can render
+// them as <img>. The proxy also resizes server-side so payloads stay small.
+const _wsrv = (path) =>
+  `https://wsrv.nl/?url=${encodeURIComponent(`static.wikia.nocookie.net${path}`)}&w=400&h=400&fit=cover&a=top&output=webp`;
+
 const PRESET_AVATARS = [
-  'https://api.dicebear.com/9.x/notionists-neutral/svg?seed=Frost',
-  'https://api.dicebear.com/9.x/notionists-neutral/svg?seed=River',
-  'https://api.dicebear.com/9.x/lorelei/svg?seed=Mira',
-  'https://api.dicebear.com/9.x/lorelei/svg?seed=Theo',
-  'https://api.dicebear.com/9.x/avataaars/svg?seed=Aadya',
-  'https://api.dicebear.com/9.x/avataaars/svg?seed=Vega',
-  'https://api.dicebear.com/9.x/thumbs/svg?seed=Pixel',
-  'https://api.dicebear.com/9.x/thumbs/svg?seed=Dust',
-  'https://api.dicebear.com/9.x/bottts/svg?seed=Atom',
-  'https://api.dicebear.com/9.x/bottts/svg?seed=Bolt',
-  'https://api.dicebear.com/9.x/shapes/svg?seed=Indigo',
-  'https://api.dicebear.com/9.x/shapes/svg?seed=Sun',
+  { name: 'Naruto Uzumaki', url: _wsrv('/naruto/images/d/d6/Naruto_Part_I.png/revision/latest') },
+  { name: 'Sasuke Uchiha', url: _wsrv('/naruto/images/2/21/Sasuke_Part_1.png/revision/latest') },
+  { name: 'Sakura Haruno', url: _wsrv('/naruto/images/6/64/Sakura_Part_1.png/revision/latest') },
+  { name: 'Kakashi Hatake', url: _wsrv('/naruto/images/2/27/Kakashi_Hatake.png/revision/latest') },
+  { name: 'Itachi Uchiha', url: _wsrv('/naruto/images/e/e9/Itachi_Child_OL.png/revision/latest') },
+  { name: 'Hinata Hyūga', url: _wsrv('/naruto/images/9/97/Hinata.png/revision/latest') },
+  { name: 'Shikamaru Nara', url: _wsrv('/naruto/images/4/44/Shikamaru_Part_I.png/revision/latest') },
+  { name: 'Rock Lee', url: _wsrv('/naruto/images/9/97/Rock_Lee_Part_I.png/revision/latest') },
+  { name: 'Neji Hyūga', url: _wsrv('/naruto/images/7/7e/Neji_Part_I.png/revision/latest') },
+  { name: 'Gaara', url: _wsrv('/naruto/images/2/20/Gaara_in_Part_I.png/revision/latest') },
+  { name: 'Jiraiya', url: _wsrv('/naruto/images/1/1f/Jiraiya_Young.png/revision/latest') },
+  { name: 'Tsunade', url: _wsrv('/naruto/images/6/62/Kid_Tsunade.png/revision/latest') },
+  { name: 'Madara Uchiha', url: _wsrv('/naruto/images/0/06/Kid_Madara.png/revision/latest') },
+  { name: 'Minato Namikaze', url: _wsrv('/naruto/images/e/eb/Minato_Jonin.png/revision/latest') },
+  { name: 'Obito Uchiha', url: _wsrv('/naruto/images/4/4a/Obito_Uchiha.png/revision/latest') },
+  { name: 'Killer B', url: _wsrv('/naruto/images/6/63/Killer_B.png/revision/latest') },
 ];
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -221,23 +234,27 @@ function AvatarSelectModal({ initial, onClose, onSave, saving }) {
             )}
           </div>
 
-          <Label>PRESETS</Label>
+          <Label>NARUTO CHARACTERS</Label>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: '10px', marginBottom: '20px' }}>
-            {PRESET_AVATARS.map((url) => {
+            {PRESET_AVATARS.map(({ name, url }) => {
               const isSelected = selected === url;
               return (
                 <button
-                  key={url} type="button" onClick={() => setSelected(url)}
+                  key={url} type="button" onClick={() => setSelected(url)} title={name}
                   style={{
                     background: '#0a0a0a',
                     border: `2px solid ${isSelected ? '#f5c842' : '#1a1a1a'}`,
-                    padding: '6px', cursor: 'pointer',
+                    padding: '4px', cursor: 'pointer',
                     aspectRatio: '1 / 1', display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}
                 >
                   <Avatar className="h-full w-full">
-                    <AvatarImage src={url} alt="Preset avatar" />
-                    <AvatarFallback>?</AvatarFallback>
+                    <AvatarImage
+                      src={url}
+                      alt={name}
+                      style={{ objectFit: 'cover', objectPosition: 'top center' }}
+                    />
+                    <AvatarFallback>{name.charAt(0)}</AvatarFallback>
                   </Avatar>
                 </button>
               );

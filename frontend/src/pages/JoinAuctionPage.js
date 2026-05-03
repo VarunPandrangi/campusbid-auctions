@@ -18,7 +18,11 @@ export default function JoinAuctionPage() {
     setLoading(true);
     try {
       const { data } = await api.post(`/auctions/join/${trimmed}`);
-      const id = data.auction?.id || data.id;
+      const id = data.auction_id || data.auction?.id || data.id;
+      if (!id) {
+        setError('Joined the auction but the server did not return an id. Refresh and try again.');
+        return;
+      }
       navigate(`/auctions/${id}`);
     } catch (err) {
       const detail = err.response?.data?.detail;

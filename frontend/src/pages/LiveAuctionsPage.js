@@ -60,9 +60,16 @@ function priceValueFor(auction) {
 // ── Auction card ──
 function AuctionCard({ auction, now, onPlaceBid }) {
   const cover = auction.photos?.[0];
-  const timer = formatTimer(auction.end_time, now);
+  const rawTimer = formatTimer(auction.end_time, now);
   const isDutch = auction.auction_type === 'dutch';
   const canBid = ACTIVE_STATUSES.includes(auction.status);
+  // If the auction is still active (OPEN / EXTENDED) but its end_time has
+  // ticked past the current clock, the backend's auto-close just hasn't run
+  // yet — show 'CLOSING' instead of misleading 'ENDED'. Hide the badge when
+  // the auction isn't active at all.
+  const timer = rawTimer === 'ENDED'
+    ? (canBid ? 'CLOSING' : null)
+    : rawTimer;
   const price = priceValueFor(auction);
 
   return (
@@ -93,8 +100,8 @@ function AuctionCard({ auction, now, onPlaceBid }) {
         {timer && (
           <div style={{
             position: 'absolute', top: '12px', left: '12px',
-            background: timer === 'ENDED' ? '#1a1a1a' : '#f5c842',
-            color: timer === 'ENDED' ? '#666' : '#000',
+            background: timer === 'CLOSING' ? '#ef4444' : '#f5c842',
+            color: timer === 'CLOSING' ? '#fff' : '#000',
             padding: '5px 10px',
             fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px',
             letterSpacing: '0.12em',

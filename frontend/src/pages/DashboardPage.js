@@ -97,7 +97,10 @@ function HeroStat({ label, value, hint, accent }) {
 function TileCard({ auction, now, onView, footerLeft, footerRight }) {
   const cover = (auction.photos && auction.photos[0]) || null;
   const live = ACTIVE_STATUSES.includes(auction.status);
-  const closeTimer = live && auction.end_time ? formatTimer(auction.end_time, now) : null;
+  const rawCloseTimer = live && auction.end_time ? formatTimer(auction.end_time, now) : null;
+  // 'ENDED' would be misleading on an active auction whose backend close
+  // hasn't fired yet — show 'CLOSING' instead.
+  const closeTimer = rawCloseTimer === 'ENDED' ? 'CLOSING' : rawCloseTimer;
   return (
     <button
       type="button" onClick={() => onView(auction)}
@@ -441,7 +444,8 @@ export default function DashboardPage() {
                   <div>
                     {watchlist.slice(0, 4).map((a) => {
                       const live = ACTIVE_STATUSES.includes(a.status);
-                      const closeTimer = live && a.end_time ? formatTimer(a.end_time, now) : null;
+                      const rawCloseTimer = live && a.end_time ? formatTimer(a.end_time, now) : null;
+                      const closeTimer = rawCloseTimer === 'ENDED' ? 'CLOSING' : rawCloseTimer;
                       return (
                         <div
                           key={a.id}

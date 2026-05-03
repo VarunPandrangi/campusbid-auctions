@@ -39,7 +39,10 @@ function WatchedCard({ auction, now, onView, onRemove, removing }) {
   const cover = (auction.photos && auction.photos[0]) || null;
   const live = ACTIVE_STATUSES.includes(auction.status);
   const ended = !live && auction.end_time && new Date(auction.end_time).getTime() <= now;
-  const closeTimer = live && auction.end_time ? formatTimer(auction.end_time, now) : null;
+  const rawCloseTimer = live && auction.end_time ? formatTimer(auction.end_time, now) : null;
+  // Active auctions whose end_time has passed should not be labelled 'ENDED'
+  // before the backend close runs; show 'CLOSING' instead.
+  const closeTimer = rawCloseTimer === 'ENDED' ? 'CLOSING' : rawCloseTimer;
   const startsInFuture = auction.status === 'PUBLISHED' && auction.start_time && new Date(auction.start_time).getTime() > now;
   const startTimer = startsInFuture ? formatTimer(auction.start_time, now) : null;
 

@@ -138,7 +138,10 @@ function ListingCard({ auction, now, busy, onAction, onView }) {
   const isPrivate = auction.visibility === 'private';
   const live = ACTIVE_STATUSES.includes(status);
   const startsInFuture = status === 'PUBLISHED' && auction.start_time && new Date(auction.start_time).getTime() > now;
-  const closeTimer = live && auction.end_time ? formatTimer(auction.end_time, now) : null;
+  const rawCloseTimer = live && auction.end_time ? formatTimer(auction.end_time, now) : null;
+  // Active auctions whose end_time has passed should show "CLOSING" until
+  // the backend auto-close runs — never the misleading "ENDED" label.
+  const closeTimer = rawCloseTimer === 'ENDED' ? 'CLOSING' : rawCloseTimer;
   const startTimer = startsInFuture ? formatTimer(auction.start_time, now) : null;
 
   const can = (s) => s.includes(status);

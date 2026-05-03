@@ -1257,7 +1257,10 @@ export default function AuctionDetailPage() {
   const status = auction.status;
   const live = ACTIVE_STATUSES.includes(status);
   const startsInFuture = status === 'PUBLISHED' && auction.start_time && new Date(auction.start_time).getTime() > now;
-  const closeTimer = live && auction.end_time ? formatTimer(auction.end_time, now) : null;
+  const rawCloseTimer = live && auction.end_time ? formatTimer(auction.end_time, now) : null;
+  // Don't surface 'ENDED' on an active auction whose backend close is still
+  // pending; surface 'CLOSING' so it's not misleading next to a live bid CTA.
+  const closeTimer = rawCloseTimer === 'ENDED' ? 'CLOSING' : rawCloseTimer;
   const formatBadge = FORMAT_LABEL[auction.auction_type] || (auction.auction_type || '').toUpperCase();
 
   return (
