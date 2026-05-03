@@ -57,6 +57,44 @@ function priceValueFor(auction) {
   return auction.current_price ?? auction.starting_price;
 }
 
+function ProxyHelp({ direction = 'forward' }) {
+  const [open, setOpen] = useState(false);
+  const copy = direction === 'reverse'
+    ? 'Proxy floor lets you set the lowest amount you will accept. We will auto-bid down to your floor to keep you leading.'
+    : 'Proxy max lets you set the highest amount you will pay. We will auto-bid in required increments up to your max.';
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Proxy bidding info"
+        style={{
+          width: '18px', height: '18px', borderRadius: '50%',
+          border: '1px solid #333', background: '#0a0a0a', color: '#f5c842',
+          fontFamily: "'Barlow Condensed', sans-serif", fontSize: '12px',
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          cursor: 'pointer', padding: 0,
+        }}
+      >
+        i
+      </button>
+      {open && (
+        <span
+          style={{
+            position: 'absolute', top: '26px', right: 0,
+            minWidth: '220px', maxWidth: '260px',
+            background: '#0d0d0d', border: '1px solid #2a2a2a',
+            color: '#cfcfcf', padding: '10px 12px', zIndex: 10,
+            fontFamily: "'Barlow', sans-serif", fontSize: '11px', lineHeight: 1.4,
+          }}
+        >
+          {copy}
+        </span>
+      )}
+    </span>
+  );
+}
+
 // ── Auction card ──
 function AuctionCard({ auction, now, onPlaceBid }) {
   const cover = auction.photos?.[0];
@@ -210,8 +248,8 @@ function PlaceBidModal({ auction, onClose, onSuccess }) {
     if (isDutch) {
       setSubmitting(true);
       try {
-        await api.post(`/auctions/${auction.id}/dutch/accept`);
-        onSuccess('Purchase confirmed at the current price.');
+        const { data } = await api.post(`/auctions/${auction.id}/dutch/accept`);
+        onSuccess({ message: 'Purchase confirmed at the current price.', auction: data?.auction });
       } catch (err) {
         setError(err.response?.data?.detail || 'Could not confirm purchase. Try again.');
       } finally {
@@ -234,8 +272,8 @@ function PlaceBidModal({ auction, onClose, onSuccess }) {
 
     setSubmitting(true);
     try {
-      await api.post(`/auctions/${auction.id}/bids`, payload);
-      onSuccess(`Bid of ₹${val.toFixed(2)} placed. View it on My Bids.`);
+      const { data } = await api.post(`/auctions/${auction.id}/bids`, payload);
+      onSuccess({ message: `Bid of ₹${val.toFixed(2)} placed. View it on My Bids.`, auction: data?.auction });
     } catch (err) {
       setError(err.response?.data?.detail || 'Could not place bid. Try again.');
     } finally {
@@ -315,13 +353,16 @@ function PlaceBidModal({ auction, onClose, onSuccess }) {
 
               {(isForward || isReverse) && (
                 <div style={{ marginTop: '18px' }}>
-                  <Button
-                    type="button" variant="ghost" size="sm"
-                    onClick={() => setShowProxy((s) => !s)}
-                    style={{ fontSize: '11px', padding: 0, color: showProxy ? '#f5c842' : '#666' }}
-                  >
-                    {showProxy ? '− HIDE PROXY' : `+ ADD PROXY ${isForward ? 'MAX' : 'FLOOR'}`}
-                  </Button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Button
+                      type="button" variant="ghost" size="sm"
+                      onClick={() => setShowProxy((s) => !s)}
+                      style={{ fontSize: '11px', padding: 0, color: showProxy ? '#f5c842' : '#666' }}
+                    >
+                      {showProxy ? '− HIDE PROXY' : `+ ADD PROXY ${isForward ? 'MAX' : 'FLOOR'}`}
+                    </Button>
+                    <ProxyHelp direction={isForward ? 'forward' : 'reverse'} />
+                  </div>
                   {showProxy && (
                     <div style={{ marginTop: '10px' }}>
                       <input
@@ -404,7 +445,7 @@ export default function LiveAuctionsPage() {
     return () => keywordTimer.current && clearTimeout(keywordTimer.current);
   }, [keywordInput]);
 
-  const buildParams = useCallback((cur) => {
+  const buildParams = useCallback((cur, { fresh = false } = {}) => {
     const p = { limit: PAGE_LIMIT };
     if (filters.keyword) p.keyword = filters.keyword;
     // Backend takes a single `format`; if exactly one is selected, use it.
@@ -414,6 +455,7 @@ export default function LiveAuctionsPage() {
     if (filters.maxPrice) p.max_price = parseFloat(filters.maxPrice);
     if (filters.sort) p.sort = filters.sort;
     if (filters.closingSoon) p.closing_soon = true;
+    if (fresh) p.fresh = true;
     if (cur) p.cursor = cur;
     return p;
   }, [filters]);
@@ -487,14 +529,17 @@ export default function LiveAuctionsPage() {
     setBidModalAuction(auction);
   };
 
-  const handleBidSuccess = async (message) => {
+  const handleBidSuccess = async ({ message, auction: updatedAuction } = {}) => {
     setBidModalAuction(null);
     setToast(message || 'Bid placed.');
     setTimeout(() => setToast(''), 4000);
+    if (updatedAuction?.id) {
+      setAuctions((prev) => prev.map((a) => (a.id === updatedAuction.id ? { ...a, ...updatedAuction } : a)));
+    }
     // Refresh the list so prices/bid counts/status stay in sync with the backend.
     setLoading(true);
     try {
-      const { data } = await api.get('/auctions', { params: buildParams('') });
+      const { data } = await api.get('/auctions', { params: buildParams('', { fresh: true }) });
       setAuctions(applyClientFormatFilter(data.items || []));
       const next = data.next_cursor || data.cursor || '';
       setCursor(next);

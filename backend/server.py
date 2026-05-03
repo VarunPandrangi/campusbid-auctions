@@ -88,6 +88,8 @@ if RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET:
 
 AUCTION_LOCKS: Dict[str, asyncio.Lock] = {}
 RATE_BUCKET: Dict[str, List[datetime]] = {}
+RATE_LIMIT_PER_MIN = int(os.environ.get("RATE_LIMIT_PER_MIN", "100000"))
+AUTH_RATE_LIMIT_PER_MIN = int(os.environ.get("AUTH_RATE_LIMIT_PER_MIN", "100000"))
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 REDIS_LOCK_TTL_MS = 3000
 REDIS_SCHEDULER_KEY = "campusbid:scheduler:zset"
@@ -551,7 +553,7 @@ async def rate_limit(request: Request, group: str = "default", limit: int = 80, 
 
 @app.middleware("http")
 async def api_rate_limit_middleware(request: Request, call_next):
-    limit_value = "80"
+    limit_value = str(RATE_LIMIT_PER_MIN)
     try:
         # Backward-compatible alias for plan paths that reference /api/v1/*
         if request.scope.get("path", "").startswith("/api/v1/"):
@@ -561,7 +563,7 @@ async def api_rate_limit_middleware(request: Request, call_next):
         path_for_limits = request.scope.get("path", request.url.path)
         if path_for_limits.startswith("/api"):
             group = "auth" if "/auth/" in path_for_limits else "api"
-            effective_limit = 30 if group == "auth" else int(limit_value)
+            effective_limit = AUTH_RATE_LIMIT_PER_MIN if group == "auth" else RATE_LIMIT_PER_MIN
             await rate_limit(request, group, limit=effective_limit, window_seconds=60)
         response = await call_next(request)
     except HTTPException as exc:
@@ -910,6 +912,7 @@ async def refresh_auction_state(auction: Dict[str, Any]):
     if updates:
         updates["updated_at"] = now_utc()
         await db.auctions.update_one({"id": auction["id"]}, {"$set": updates})
+        invalidate_listing_cache()
         updated_auction = await db.auctions.find_one({"id": auction["id"]}, {"_id": 0})
         if updated_auction:
             await schedule_for_auction(updated_auction)
@@ -942,6 +945,7 @@ async def tick_dutch(auction: Dict[str, Any]):
         for watcher in auction.get("watchers", []):
             await notify(watcher, "Dutch auction failed", f"{auction['title']} reached its floor with no acceptance", auction["id"])
     await db.auctions.update_one({"id": auction["id"], "status": {"$in": list(ACTIVE_STATUSES)}}, {"$set": updates})
+    invalidate_listing_cache()
     await ws_manager.emit_room(f"auction:{auction['id']}", {"type": "dutch_price_update", "auction_id": auction["id"], "currentPrice": price, "nextDecrementAt": updates.get("next_decrement_at"), "status": updates.get("status", auction.get("status"))})
 
 
@@ -985,6 +989,7 @@ async def close_auction(auction_id: str, actor_id: Optional[str] = None) -> Dict
 
     updates = {"status": status, "closed_at": now_utc(), "updated_at": now_utc(), "winner_id": winner_id, "winning_amount": amount, "failure_reason": reason, "review_unlock_at": now_utc() + timedelta(hours=1), "review_lock_at": now_utc() + timedelta(days=30), "reserve_met": status == "AWARDED", "payment_status": "UNPAID" if status == "AWARDED" else None}
     await db.auctions.update_one({"id": auction_id}, {"$set": updates})
+    invalidate_listing_cache()
     await audit("AUCTION_AWARDED" if status == "AWARDED" else "AUCTION_FAILED", actor_id, "auction", auction_id, updates)
     if status == "AWARDED":
         await notify(auction["seller_id"], "Auction awarded", f"{auction['title']} awarded at ₹{amount:g}", auction_id, "high")
@@ -1165,7 +1170,7 @@ async def websocket_v1_alias(websocket: WebSocket, token: str = ""):
 
 @api_router.post("/auth/register")
 async def register(data: RegisterIn, request: Request):
-    await rate_limit(request, "auth", 20)
+    await rate_limit(request, "auth", AUTH_RATE_LIMIT_PER_MIN)
     if len(data.password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
     if len(data.display_name.strip()) < 2:
@@ -1196,7 +1201,7 @@ async def verify_email(data: TokenIn):
 
 @api_router.post("/auth/login")
 async def login(data: LoginIn, response: Response, request: Request):
-    await rate_limit(request, "auth", 30)
+    await rate_limit(request, "auth", AUTH_RATE_LIMIT_PER_MIN)
     user = await db.users.find_one({"email": data.email.lower().strip()}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=401, detail="no account")
@@ -1453,14 +1458,15 @@ async def create_auction(data: AuctionIn, user: Dict[str, Any] = Depends(get_cur
 
 
 @api_router.get("/auctions")
-async def list_auctions(keyword: str = "", category: str = "", format: str = "", status: str = "", min_price: Optional[float] = None, max_price: Optional[float] = None, university: str = "", closing_soon: bool = False, sort: str = "ending", limit: int = 20, cursor: str = "", user: Optional[Dict[str, Any]] = Depends(optional_user)):
+async def list_auctions(keyword: str = "", category: str = "", format: str = "", status: str = "", min_price: Optional[float] = None, max_price: Optional[float] = None, university: str = "", closing_soon: bool = False, sort: str = "ending", limit: int = 20, cursor: str = "", fresh: bool = False, user: Optional[Dict[str, Any]] = Depends(optional_user)):
     await archive_due_auctions()
     await reconcile_auctions()
     page_size = max(1, min(limit, 20))
-    cache_key = json.dumps({"keyword": keyword, "category": category, "format": format, "status": status, "min_price": min_price, "max_price": max_price, "university": university, "closing_soon": closing_soon, "sort": sort, "limit": page_size, "cursor": cursor, "user": user.get("id") if user else None, "tenant": user.get("tenant_id") if user else None, "role": user.get("role") if user else None}, default=str, sort_keys=True)
-    cached = cache_get(cache_key)
-    if cached is not None:
-        return cached
+    cache_key = json.dumps({"keyword": keyword, "category": category, "format": format, "status": status, "min_price": min_price, "max_price": max_price, "university": university, "closing_soon": closing_soon, "sort": sort, "limit": page_size, "cursor": cursor, "fresh": fresh, "user": user.get("id") if user else None, "tenant": user.get("tenant_id") if user else None, "role": user.get("role") if user else None}, default=str, sort_keys=True)
+    if not fresh:
+        cached = cache_get(cache_key)
+        if cached is not None:
+            return cached
     query: Dict[str, Any] = {"status": {"$nin": ["DRAFT", "ARCHIVED"]}}
     if category:
         query["category"] = category
@@ -1494,7 +1500,8 @@ async def list_auctions(keyword: str = "", category: str = "", format: str = "",
     page = visible[:page_size]
     next_cursor = make_cursor(sort_value_for(page[-1], sort), page[-1]["id"]) if len(page) == page_size and len(visible) > page_size else None
     result = {"items": [hide_private_fields(a, user) for a in page], "cursor": next_cursor, "next_cursor": next_cursor, "page_size": page_size, "new_available": False, "cache_ttl_seconds": LISTING_CACHE_TTL_SECONDS}
-    cache_set(cache_key, result)
+    if not fresh:
+        cache_set(cache_key, result)
     return result
 
 
@@ -1657,23 +1664,56 @@ def decrypt_amount(token: str) -> float:
     return float(fernet.decrypt(token.encode()).decode())
 
 
-async def rank_signal(auction_id: str, user_id: str) -> Optional[str]:
+async def rank_signal(auction_id: str, user_id: str) -> Optional[Dict[str, Any]]:
     auction = await db.auctions.find_one({"id": auction_id}, {"_id": 0})
     if not auction or auction.get("auction_type") == "sealed_bid":
         return None
     bids = await active_bids_for_auction(auction_id)
-    user_bids = [b for b in bids if b.get("bidder_id") == user_id]
-    if not user_bids:
-        return "red"
-    if auction.get("auction_type") == "reverse":
-        ranked = sorted(bids, key=lambda b: (float(b["amount"]), b["timestamp"]))
-        best = min(float(b["amount"]) for b in user_bids)
-        leader = ranked[0]
-        return "green" if leader["bidder_id"] == user_id else ("yellow" if best - float(leader["amount"]) <= float(auction.get("decrement_amount", 1)) else "red")
-    ranked = sorted(bids, key=lambda b: (-float(b["amount"]), b["timestamp"]))
-    best = max(float(b["amount"]) for b in user_bids)
-    leader = ranked[0]
-    return "green" if leader["bidder_id"] == user_id else ("yellow" if float(leader["amount"]) - best <= float(auction.get("increment_amount", 1)) else "red")
+    if not bids:
+        return None
+
+    best_by_user: Dict[str, Dict[str, Any]] = {}
+    is_reverse = auction.get("auction_type") == "reverse"
+    for bid in bids:
+        bidder_id = bid.get("bidder_id")
+        if not bidder_id:
+            continue
+        amount = float(bid.get("amount", 0))
+        ts = bid.get("timestamp") or now_utc()
+        current = best_by_user.get(bidder_id)
+        if not current:
+            best_by_user[bidder_id] = {"amount": amount, "timestamp": ts}
+            continue
+        if is_reverse:
+            if amount < float(current["amount"]) or (amount == float(current["amount"]) and ts < current["timestamp"]):
+                best_by_user[bidder_id] = {"amount": amount, "timestamp": ts}
+        else:
+            if amount > float(current["amount"]) or (amount == float(current["amount"]) and ts < current["timestamp"]):
+                best_by_user[bidder_id] = {"amount": amount, "timestamp": ts}
+
+    if user_id not in best_by_user:
+        return None
+
+    if is_reverse:
+        ranked = sorted(best_by_user.items(), key=lambda item: (float(item[1]["amount"]), item[1]["timestamp"]))
+    else:
+        ranked = sorted(best_by_user.items(), key=lambda item: (-float(item[1]["amount"]), item[1]["timestamp"]))
+
+    position = next((idx + 1 for idx, (bidder_id, _info) in enumerate(ranked) if bidder_id == user_id), None)
+    leader_id, leader_info = ranked[0]
+    leader_amount = float(leader_info["amount"])
+    user_amount = float(best_by_user[user_id]["amount"])
+
+    signal = "green"
+    if leader_id != user_id:
+        if is_reverse:
+            gap = user_amount - leader_amount
+            signal = "yellow" if gap <= float(auction.get("decrement_amount", 1)) else "red"
+        else:
+            gap = leader_amount - user_amount
+            signal = "yellow" if gap <= float(auction.get("increment_amount", 1)) else "red"
+
+    return {"position": position, "total": len(ranked), "signal": signal}
 
 
 def leader_bidder_id(auction: Dict[str, Any], bids: List[Dict[str, Any]]) -> Optional[str]:
@@ -1691,6 +1731,7 @@ async def record_bid(auction: Dict[str, Any], user_id: str, amount: float, sourc
     bid = {"id": new_id(), "auction_id": auction["id"], "bidder_id": user_id, "amount": float(amount), "timestamp": now_utc(), "source": source}
     await db.bids.insert_one(bid)
     await db.auctions.update_one({"id": auction["id"]}, {"$set": {"current_price": float(amount), "updated_at": now_utc()}, "$inc": {"bid_count": 1}})
+    invalidate_listing_cache()
     latest_auction = await db.auctions.find_one({"id": auction["id"]}, {"_id": 0, "bid_count": 1, "end_time": 1})
     remaining_seconds = None
     if latest_auction and latest_auction.get("end_time"):

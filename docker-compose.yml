@@ -22,6 +22,8 @@ services:
       JWT_ALG: "HS256"
       JWT_SECRET: "campusbid-dev-secret-change-before-production"
       REDIS_URL: redis://redis:6379/0
+      RATE_LIMIT_PER_MIN: "100000"
+      AUTH_RATE_LIMIT_PER_MIN: "100000"
       RAZORPAY_KEY_ID: rzp_test_SksjvG1JSHno9X
       RAZORPAY_KEY_SECRET: M5o75j01LfljmniE5zXaLdEj
     depends_on:

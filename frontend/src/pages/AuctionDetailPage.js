@@ -68,6 +68,13 @@ function relativeTime(iso, now) {
   return `${d}d ago`;
 }
 
+function normalizeRankSignal(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return { signal: value };
+  if (typeof value === 'object') return value;
+  return null;
+}
+
 function StatusBadge({ status }) {
   const s = STATUS_STYLE[status] || STATUS_STYLE.DRAFT;
   return (
@@ -77,6 +84,44 @@ function StatusBadge({ status }) {
       letterSpacing: '0.2em', color: s.color, background: s.bg, border: `1px solid ${s.border}`,
     }}>
       {status}
+    </span>
+  );
+}
+
+function ProxyHelp({ direction = 'forward' }) {
+  const [open, setOpen] = useState(false);
+  const copy = direction === 'reverse'
+    ? 'Proxy floor lets you set the lowest amount you will accept. We will auto-bid down to your floor to keep you leading.'
+    : 'Proxy max lets you set the highest amount you will pay. We will auto-bid in required increments up to your max.';
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Proxy bidding info"
+        style={{
+          width: '18px', height: '18px', borderRadius: '50%',
+          border: '1px solid #333', background: '#0a0a0a', color: '#f5c842',
+          fontFamily: "'Barlow Condensed', sans-serif", fontSize: '12px',
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          cursor: 'pointer', padding: 0,
+        }}
+      >
+        i
+      </button>
+      {open && (
+        <span
+          style={{
+            position: 'absolute', top: '26px', right: 0,
+            minWidth: '220px', maxWidth: '260px',
+            background: '#0d0d0d', border: '1px solid #2a2a2a',
+            color: '#cfcfcf', padding: '10px 12px', zIndex: 10,
+            fontFamily: "'Barlow', sans-serif", fontSize: '11px', lineHeight: 1.4,
+          }}
+        >
+          {copy}
+        </span>
+      )}
     </span>
   );
 }
@@ -162,6 +207,9 @@ function ForwardBidPanel({ auction, myBids, rankSignal, onSubmit, submitting, er
   const [amount, setAmount] = useState('');
   const [proxy, setProxy] = useState('');
   const [showProxy, setShowProxy] = useState(false);
+  const rank = normalizeRankSignal(rankSignal);
+  const rankPosition = Number.isFinite(rank?.position) ? rank.position : null;
+  const isWinning = rankPosition === 1 || rank?.signal === 'green';
 
   const submit = (e) => {
     e?.preventDefault?.();
@@ -192,18 +240,18 @@ function ForwardBidPanel({ auction, myBids, rankSignal, onSubmit, submitting, er
       {auction.reserve_status && (
         <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: auction.reserve_status === 'Met' ? '#22c55e' : '#888', marginTop: '4px' }}>
           {auction.reserve_status === 'Met' ? 'Reserve met.' : 'Reserve not yet met.'}
-          {rankSignal && rankSignal.position === 1 && ' You hold the highest bid.'}
+          {isWinning && ' You hold the highest bid.'}
         </div>
       )}
-      {rankSignal && (
+      {rank && (
         <div style={{
           marginTop: '12px', padding: '8px 12px',
-          background: rankSignal.position === 1 ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)',
-          border: `1px solid ${rankSignal.position === 1 ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}`,
+          background: isWinning ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)',
+          border: `1px solid ${isWinning ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}`,
           fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px',
-          letterSpacing: '0.16em', color: rankSignal.position === 1 ? '#22c55e' : '#ef4444',
+          letterSpacing: '0.16em', color: isWinning ? '#22c55e' : '#ef4444',
         }}>
-          {rankSignal.position === 1 ? 'WINNING' : `OUTBID · RANK #${rankSignal.position}`}
+          {isWinning ? 'WINNING' : (rankPosition ? `OUTBID · RANK #${rankPosition}` : 'OUTBID')}
         </div>
       )}
 
@@ -243,12 +291,15 @@ function ForwardBidPanel({ auction, myBids, rankSignal, onSubmit, submitting, er
             </div>
 
             <div style={{ marginTop: '12px' }}>
-              <Button
-                type="button" variant="ghost" size="sm" onClick={() => setShowProxy((s) => !s)}
-                style={{ fontSize: '11px', padding: 0, color: showProxy ? '#f5c842' : '#666' }}
-              >
-                {showProxy ? '− HIDE PROXY' : '+ ADD PROXY MAX'}
-              </Button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Button
+                  type="button" variant="ghost" size="sm" onClick={() => setShowProxy((s) => !s)}
+                  style={{ fontSize: '11px', padding: 0, color: showProxy ? '#f5c842' : '#666' }}
+                >
+                  {showProxy ? '− HIDE PROXY' : '+ ADD PROXY MAX'}
+                </Button>
+                <ProxyHelp direction="forward" />
+              </div>
               {showProxy && (
                 <input
                   type="number" min={minBid + inc} step="1"
@@ -284,6 +335,9 @@ function ReverseBidPanel({ auction, myBids, rankSignal, onSubmit, submitting, er
     ? ceiling
     : Number(auction.current_price ?? ceiling) - decAmt;
   const [amount, setAmount] = useState('');
+  const rank = normalizeRankSignal(rankSignal);
+  const rankPosition = Number.isFinite(rank?.position) ? rank.position : null;
+  const isWinning = rankPosition === 1 || rank?.signal === 'green';
 
   const submit = (e) => {
     e?.preventDefault?.();
@@ -301,15 +355,15 @@ function ReverseBidPanel({ auction, myBids, rankSignal, onSubmit, submitting, er
       <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '40px', color: '#f5c842', letterSpacing: '0.02em', lineHeight: 1.1 }}>
         {formatRupees(auction.current_price ?? ceiling)}
       </div>
-      {rankSignal && (
+      {rank && (
         <div style={{
           marginTop: '12px', padding: '8px 12px',
-          background: rankSignal.position === 1 ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)',
-          border: `1px solid ${rankSignal.position === 1 ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}`,
+          background: isWinning ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)',
+          border: `1px solid ${isWinning ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}`,
           fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px',
-          letterSpacing: '0.16em', color: rankSignal.position === 1 ? '#22c55e' : '#ef4444',
+          letterSpacing: '0.16em', color: isWinning ? '#22c55e' : '#ef4444',
         }}>
-          {rankSignal.position === 1 ? 'YOU HOLD THE LOW BID' : `UNDERCUT · RANK #${rankSignal.position}`}
+          {isWinning ? 'YOU HOLD THE LOW BID' : (rankPosition ? `UNDERCUT · RANK #${rankPosition}` : 'UNDERCUT')}
         </div>
       )}
 
