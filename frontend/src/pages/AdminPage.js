@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
+import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 
@@ -68,55 +69,26 @@ function Label({ children }) {
 }
 
 function PrimaryButton({ children, disabled, onClick, fluid, style, size = 'md' }) {
-  const padding = size === 'sm' ? '6px 12px' : '10px 18px';
-  const fontSize = size === 'sm' ? '11px' : '13px';
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize, letterSpacing: '0.12em',
-        color: '#000', background: disabled ? '#555' : '#f5c842', border: 'none',
-        padding, cursor: disabled ? 'not-allowed' : 'pointer',
-        flex: fluid ? 1 : 'initial', ...(style || {}),
-      }}
-    >
+    <Button type="button" size={size === 'sm' ? 'sm' : 'md'} disabled={disabled} onClick={onClick} style={{ fontSize: size === 'sm' ? '11px' : '13px', flex: fluid ? 1 : 'initial', ...(style || {}) }}>
       {children}
-    </button>
+    </Button>
   );
 }
 
 function SecondaryButton({ children, disabled, onClick, fluid, size = 'md' }) {
-  const padding = size === 'sm' ? '6px 12px' : '10px 18px';
-  const fontSize = size === 'sm' ? '11px' : '13px';
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize, letterSpacing: '0.12em',
-        color: '#fff', background: 'transparent', border: '1px solid #2a2a2a',
-        padding, cursor: disabled ? 'not-allowed' : 'pointer',
-        flex: fluid ? 1 : 'initial',
-      }}
-    >
+    <Button type="button" variant="secondary" size={size === 'sm' ? 'sm' : 'md'} disabled={disabled} onClick={onClick} style={{ fontSize: size === 'sm' ? '11px' : '13px', flex: fluid ? 1 : 'initial' }}>
       {children}
-    </button>
+    </Button>
   );
 }
 
 function DangerButton({ children, disabled, onClick, size = 'md' }) {
-  const padding = size === 'sm' ? '6px 12px' : '10px 18px';
-  const fontSize = size === 'sm' ? '11px' : '13px';
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize, letterSpacing: '0.12em',
-        color: '#ef4444', background: 'transparent', border: '1px solid rgba(239,68,68,0.4)',
-        padding, cursor: disabled ? 'not-allowed' : 'pointer',
-      }}
-    >
+    <Button type="button" variant="danger" size={size === 'sm' ? 'sm' : 'md'} disabled={disabled} onClick={onClick} style={{ fontSize: size === 'sm' ? '11px' : '13px' }}>
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -405,12 +377,12 @@ function AuctionsTab({ scope, showToast }) {
             {filtered.map((a) => (
               <tr key={a.id}>
                 <td style={tdStyle}>
-                  <button
-                    type="button" onClick={() => navigate(`/auctions/${a.id}`)}
-                    style={{ background: 'transparent', border: 'none', color: '#f5c842', cursor: 'pointer', padding: 0, fontFamily: "'Barlow', sans-serif", fontSize: '13px', textAlign: 'left' }}
+                  <Button
+                    type="button" variant="ghost" size="sm" onClick={() => navigate(`/auctions/${a.id}`)}
+                    style={{ color: '#f5c842', padding: 0, fontFamily: "'Barlow', sans-serif", fontSize: '13px', justifyContent: 'flex-start' }}
                   >
                     {a.title}
-                  </button>
+                  </Button>
                   <div style={{ color: '#666', fontSize: '11px' }}>
                     {a.code} · {(a.category || '').toUpperCase()}
                   </div>
@@ -1202,19 +1174,20 @@ export default function AdminPage({ scope = 'university' }) {
         {/* Tabs */}
         <div style={{ display: 'flex', gap: '24px', borderBottom: '1px solid #1a1a1a', marginBottom: '20px', flexWrap: 'wrap' }}>
           {tabs.map((t) => (
-            <button
-              key={t.id} onClick={() => setTab(t.id)}
+            <Button
+              key={t.id}
+              variant="ghost"
+              size="sm"
+              onClick={() => setTab(t.id)}
               style={{
-                background: 'transparent', border: 'none',
-                padding: '12px 0', cursor: 'pointer',
-                fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.18em',
+                fontSize: '12px', borderRadius: 0, padding: '12px 0',
                 color: tab === t.id ? '#f5c842' : '#666',
                 borderBottom: tab === t.id ? '2px solid #f5c842' : '2px solid transparent',
                 marginBottom: '-1px',
               }}
             >
               {t.label}
-            </button>
+            </Button>
           ))}
         </div>
 

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
+import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 
@@ -143,21 +144,14 @@ function AuctionCard({ auction, now, onPlaceBid }) {
 
         <div style={{ flex: 1 }} />
 
-        <button
+        <Button
           onClick={() => onPlaceBid(auction)}
           disabled={!canBid}
+          fullWidth
           style={{
-            width: '100%',
-            fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.1em',
-            color: canBid ? '#000' : '#555',
-            background: canBid ? '#f5c842' : '#161616',
-            border: 'none', padding: '12px 14px',
-            cursor: canBid ? 'pointer' : 'not-allowed',
+            fontSize: '14px', padding: '12px 14px',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            transition: 'background 0.15s',
           }}
-          onMouseEnter={e => { if (canBid) e.currentTarget.style.background = '#f0b800'; }}
-          onMouseLeave={e => { if (canBid) e.currentTarget.style.background = '#f5c842'; }}
         >
           <span>
             {!canBid ? (auction.status === 'PUBLISHED' ? 'OPENS SOON' : 'CLOSED')
@@ -165,7 +159,7 @@ function AuctionCard({ auction, now, onPlaceBid }) {
                 : 'PLACE BID'}
           </span>
           {canBid && <span style={{ fontFamily: "'Barlow Condensed', sans-serif" }}>→</span>}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -314,17 +308,13 @@ function PlaceBidModal({ auction, onClose, onSuccess }) {
 
               {(isForward || isReverse) && (
                 <div style={{ marginTop: '18px' }}>
-                  <button
-                    type="button"
+                  <Button
+                    type="button" variant="ghost" size="sm"
                     onClick={() => setShowProxy((s) => !s)}
-                    style={{
-                      background: 'transparent', border: 'none', padding: 0,
-                      fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px',
-                      letterSpacing: '0.15em', color: showProxy ? '#f5c842' : '#666', cursor: 'pointer',
-                    }}
+                    style={{ fontSize: '11px', padding: 0, color: showProxy ? '#f5c842' : '#666' }}
                   >
                     {showProxy ? '− HIDE PROXY' : `+ ADD PROXY ${isForward ? 'MAX' : 'FLOOR'}`}
-                  </button>
+                  </Button>
                   {showProxy && (
                     <div style={{ marginTop: '10px' }}>
                       <input
@@ -351,26 +341,12 @@ function PlaceBidModal({ auction, onClose, onSuccess }) {
           )}
 
           <div style={{ display: 'flex', gap: '10px', marginTop: '24px' }}>
-            <button
-              type="button" onClick={onClose}
-              style={{
-                flex: 1, fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.1em',
-                color: '#888', background: 'transparent', border: '1px solid #2a2a2a',
-                padding: '12px', cursor: 'pointer',
-              }}
-            >
+            <Button type="button" variant="secondary" onClick={onClose} style={{ flex: 1, fontSize: '14px' }}>
               CANCEL
-            </button>
-            <button
-              type="submit" disabled={submitting}
-              style={{
-                flex: 2, fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.1em',
-                color: '#000', background: submitting ? '#555' : '#f5c842', border: 'none',
-                padding: '12px', cursor: submitting ? 'not-allowed' : 'pointer',
-              }}
-            >
+            </Button>
+            <Button type="submit" disabled={submitting} style={{ flex: 2, fontSize: '14px' }}>
               {submitting ? 'SUBMITTING...' : isDutch ? 'CONFIRM PURCHASE' : 'PLACE BID'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>
@@ -684,18 +660,9 @@ export default function LiveAuctionsPage() {
               </span>
             </label>
 
-            <button
-              onClick={resetFilters}
-              style={{
-                width: '100%', fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px',
-                letterSpacing: '0.1em', color: '#888', background: 'transparent',
-                border: '1px solid #2a2a2a', padding: '10px', cursor: 'pointer',
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#444'; e.currentTarget.style.color = '#fff'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#2a2a2a'; e.currentTarget.style.color = '#888'; }}
-            >
+            <Button variant="secondary" onClick={resetFilters} fullWidth style={{ fontSize: '14px' }}>
               CLEAR FILTERS
-            </button>
+            </Button>
           </div>
 
           {/* Grid */}
@@ -720,15 +687,9 @@ export default function LiveAuctionsPage() {
                 <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#666', marginBottom: '24px' }}>
                   Try clearing filters, or list one yourself.
                 </div>
-                <button
-                  onClick={() => navigate('/create')}
-                  style={{
-                    fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.1em',
-                    color: '#000', background: '#f5c842', border: 'none', padding: '12px 24px', cursor: 'pointer',
-                  }}
-                >
+                <Button onClick={() => navigate('/create')} style={{ fontSize: '14px', padding: '12px 24px' }}>
                   CREATE AN AUCTION
-                </button>
+                </Button>
               </div>
             ) : (
               <>
@@ -740,19 +701,9 @@ export default function LiveAuctionsPage() {
 
                 {hasMore && (
                   <div style={{ textAlign: 'center', marginTop: '32px' }}>
-                    <button
-                      onClick={loadMore}
-                      disabled={loading}
-                      style={{
-                        fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.1em',
-                        color: '#fff', background: 'transparent', border: '1px solid #2a2a2a',
-                        padding: '14px 36px', cursor: loading ? 'not-allowed' : 'pointer',
-                      }}
-                      onMouseEnter={(e) => { if (!loading) e.currentTarget.style.borderColor = '#f5c842'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#2a2a2a'; }}
-                    >
+                    <Button variant="secondary" onClick={loadMore} disabled={loading} style={{ fontSize: '14px', padding: '14px 36px' }}>
                       {loading ? 'LOADING...' : 'LOAD MORE AUCTIONS'}
-                    </button>
+                    </Button>
                   </div>
                 )}
               </>

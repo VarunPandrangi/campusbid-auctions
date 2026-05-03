@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Layout from '../components/Layout';
+import Button from '../components/Button';
 import api from '../lib/api';
 
 const CATEGORIES = ['textbooks', 'electronics', 'services', 'clothing', 'furniture', 'sports', 'collectibles', 'other'];
@@ -649,45 +650,19 @@ export default function CreateAuctionPage() {
         {/* Navigation */}
         <div style={{ display: 'flex', gap: '12px', marginTop: '32px' }}>
           {step > 0 && (
-            <button
-              onClick={() => { setError(''); setStep(s => s - 1); }}
-              style={{
-                fontFamily: "'Bebas Neue', sans-serif", fontSize: '16px', letterSpacing: '0.1em',
-                color: '#888', background: 'transparent', border: '1px solid #2a2a2a',
-                padding: '13px 28px', cursor: 'pointer', transition: 'all 0.15s',
-              }}
-              onMouseEnter={e => { e.target.style.borderColor = '#555'; e.target.style.color = '#fff'; }}
-              onMouseLeave={e => { e.target.style.borderColor = '#2a2a2a'; e.target.style.color = '#888'; }}
-            >
+            <Button variant="secondary" onClick={() => { setError(''); setStep(s => s - 1); }} style={{ fontSize: '16px', padding: '13px 28px' }}>
               ← BACK
-            </button>
+            </Button>
           )}
           <div style={{ flex: 1 }} />
           {step < STEPS.length - 1 ? (
-            <button
-              onClick={handleNext}
-              style={{
-                fontFamily: "'Bebas Neue', sans-serif", fontSize: '16px', letterSpacing: '0.1em',
-                color: '#000', background: '#f5c842', border: 'none',
-                padding: '13px 36px', cursor: 'pointer', transition: 'background 0.15s',
-              }}
-              onMouseEnter={e => e.target.style.background = '#f0b800'}
-              onMouseLeave={e => e.target.style.background = '#f5c842'}
-            >
+            <Button onClick={handleNext} style={{ fontSize: '16px', padding: '13px 36px' }}>
               CONTINUE TO {STEPS[step + 1]} →
-            </button>
+            </Button>
           ) : (
-            <button
-              onClick={handleSubmit}
-              disabled={loading}
-              style={{
-                fontFamily: "'Bebas Neue', sans-serif", fontSize: '16px', letterSpacing: '0.1em',
-                color: '#000', background: loading ? '#555' : '#f5c842', border: 'none',
-                padding: '13px 36px', cursor: loading ? 'not-allowed' : 'pointer', transition: 'background 0.15s',
-              }}
-            >
+            <Button onClick={handleSubmit} disabled={loading} style={{ fontSize: '16px', padding: '13px 36px' }}>
               {loading ? 'PUBLISHING...' : 'PUBLISH AUCTION'}
-            </button>
+            </Button>
           )}
         </div>
       </div>

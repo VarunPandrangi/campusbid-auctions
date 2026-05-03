@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import api from '../lib/api';
+import Button from '../components/Button';
 
 export default function JoinAuctionPage() {
   const navigate = useNavigate();
@@ -116,21 +117,15 @@ export default function JoinAuctionPage() {
               </p>
             </div>
 
-            <button
+            <Button
               type="submit"
+              size="lg"
+              fullWidth
               disabled={loading || !code.trim()}
-              style={{
-                fontFamily: "'Bebas Neue', sans-serif", fontSize: '20px', letterSpacing: '0.1em',
-                color: '#000',
-                background: loading || !code.trim() ? '#555' : '#f5c842',
-                border: 'none', padding: '16px', cursor: loading || !code.trim() ? 'not-allowed' : 'pointer',
-                transition: 'background 0.15s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-              }}
-              onMouseEnter={e => { if (!loading && code.trim()) e.target.style.background = '#f0b800'; }}
-              onMouseLeave={e => { if (!loading && code.trim()) e.target.style.background = '#f5c842'; }}
+              style={{ fontSize: '20px' }}
             >
               {loading ? 'JOINING...' : 'JOIN AUCTION →'}
-            </button>
+            </Button>
           </form>
 
           {/* Divider */}

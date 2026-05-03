@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
+import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 
@@ -56,33 +57,17 @@ function Label({ children }) {
 
 function PrimaryButton({ children, disabled, onClick, fluid, style }) {
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', letterSpacing: '0.12em',
-        color: '#000', background: disabled ? '#555' : '#f5c842', border: 'none',
-        padding: '10px 18px', cursor: disabled ? 'not-allowed' : 'pointer',
-        flex: fluid ? 1 : 'initial', ...(style || {}),
-      }}
-    >
+    <Button type="button" disabled={disabled} onClick={onClick} style={{ flex: fluid ? 1 : 'initial', ...(style || {}) }}>
       {children}
-    </button>
+    </Button>
   );
 }
 
 function SecondaryButton({ children, disabled, onClick, fluid }) {
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', letterSpacing: '0.12em',
-        color: '#fff', background: 'transparent', border: '1px solid #2a2a2a',
-        padding: '10px 18px', cursor: disabled ? 'not-allowed' : 'pointer',
-        flex: fluid ? 1 : 'initial',
-      }}
-    >
+    <Button type="button" variant="secondary" disabled={disabled} onClick={onClick} style={{ flex: fluid ? 1 : 'initial' }}>
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -314,16 +299,9 @@ function DisputeRow({ dispute, currentUserId, onView }) {
       )}
 
       <div style={{ marginTop: '10px' }}>
-        <button
-          type="button" onClick={() => onView(dispute)}
-          style={{
-            background: 'transparent', border: 'none', padding: 0,
-            fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px',
-            letterSpacing: '0.18em', color: '#888', cursor: 'pointer',
-          }}
-        >
+        <Button type="button" variant="ghost" size="sm" onClick={() => onView(dispute)} style={{ fontSize: '11px', padding: 0 }}>
           VIEW AUCTION →
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -393,7 +371,7 @@ export default function SupportPage() {
               DISPUTES & HELP
             </h1>
             <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#666', marginTop: '4px' }}>
-              File a dispute on an awarded auction or track ones you\u2019ve already opened.
+              File a dispute on an awarded auction or track ones you’ve already opened.
             </div>
           </div>
           <PrimaryButton onClick={() => setCreating(true)} style={{ fontSize: '14px', padding: '12px 22px' }}>
@@ -418,19 +396,20 @@ export default function SupportPage() {
         {/* Tabs */}
         <div style={{ display: 'flex', gap: '24px', borderBottom: '1px solid #1a1a1a', marginBottom: '20px' }}>
           {tabs.map((t) => (
-            <button
-              key={t.id} onClick={() => setFilter(t.id)}
+            <Button
+              key={t.id}
+              variant="ghost"
+              size="sm"
+              onClick={() => setFilter(t.id)}
               style={{
-                background: 'transparent', border: 'none',
-                padding: '12px 0', cursor: 'pointer',
-                fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.18em',
+                fontSize: '12px', borderRadius: 0, padding: '12px 0',
                 color: filter === t.id ? '#f5c842' : '#666',
                 borderBottom: filter === t.id ? '2px solid #f5c842' : '2px solid transparent',
                 marginBottom: '-1px',
               }}
             >
               {t.label} {t.count > 0 && <span style={{ color: filter === t.id ? '#f5c842' : '#444' }}>({t.count})</span>}
-            </button>
+            </Button>
           ))}
         </div>
 

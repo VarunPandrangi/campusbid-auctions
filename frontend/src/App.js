@@ -21,7 +21,7 @@ import AdminPage from './pages/AdminPage';
 function PublicRoute({ children }) {
   const { user, loading } = useAuth();
   if (loading) return null;
-  return user ? <Navigate to="/my-bids" replace /> : children;
+  return user ? <Navigate to="/dashboard" replace /> : children;
 }
 
 export function PrivateRoute({ children }) {

@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FallingPattern } from '../components/FallingPattern';
+import Button from '../components/Button';
 
 export default function LandingPage() {
   const navigate = useNavigate();
@@ -41,14 +42,9 @@ export default function LandingPage() {
             >{item}</span>
           ))}
         </nav>
-        <button
-          onClick={() => navigate('/login')}
-          style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '13px', letterSpacing: '0.12em', color: '#fff', background: 'transparent', border: '1px solid #333', padding: '8px 20px', cursor: 'pointer' }}
-          onMouseEnter={e => e.target.style.borderColor = '#ef4444'}
-          onMouseLeave={e => e.target.style.borderColor = '#333'}
-        >
+        <Button onClick={() => navigate('/login')} variant="secondary" size="sm">
           SIGN IN
-        </button>
+        </Button>
       </div>
 
       {/* Hero */}
@@ -82,42 +78,12 @@ export default function LandingPage() {
 
           {/* CTA buttons — matching screenshot style */}
           <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => navigate('/register')}
-              style={{
-                fontFamily: "'Bebas Neue', sans-serif",
-                fontSize: '18px',
-                letterSpacing: '0.1em',
-                color: '#000',
-                background: '#f5c842',
-                border: 'none',
-                padding: '14px 40px',
-                cursor: 'pointer',
-                transition: 'background 0.15s',
-              }}
-              onMouseEnter={e => e.target.style.background = '#f0b800'}
-              onMouseLeave={e => e.target.style.background = '#f5c842'}
-            >
+            <Button onClick={() => navigate('/register')} size="lg" style={{ fontSize: '18px', padding: '14px 40px' }}>
               GET STARTED
-            </button>
-            <button
-              onClick={() => navigate('/login')}
-              style={{
-                fontFamily: "'Bebas Neue', sans-serif",
-                fontSize: '18px',
-                letterSpacing: '0.1em',
-                color: '#ffffff',
-                background: 'transparent',
-                border: '2px solid #ffffff',
-                padding: '14px 40px',
-                cursor: 'pointer',
-                transition: 'border-color 0.15s, color 0.15s',
-              }}
-              onMouseEnter={e => { e.target.style.borderColor = '#ef4444'; e.target.style.color = '#ef4444'; }}
-              onMouseLeave={e => { e.target.style.borderColor = '#ffffff'; e.target.style.color = '#ffffff'; }}
-            >
+            </Button>
+            <Button onClick={() => navigate('/login')} variant="secondary" size="lg" style={{ fontSize: '18px', padding: '14px 40px' }}>
               SIGN IN
-            </button>
+            </Button>
           </div>
         </motion.div>
       </div>

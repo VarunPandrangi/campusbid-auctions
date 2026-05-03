@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
+import Button from '../components/Button';
 import api from '../lib/api';
 
 const FORMAT_LABEL = {
@@ -51,24 +52,20 @@ function WatchedCard({ auction, now, onView, onRemove, removing }) {
       }}
     >
       {/* Remove button */}
-      <button
+      <Button
         type="button"
+        variant="danger"
+        size="sm"
         onClick={(e) => { e.stopPropagation(); onRemove(auction); }}
         disabled={removing}
         title="Remove from watchlist"
         style={{
           position: 'absolute', top: '8px', right: '8px', zIndex: 2,
-          width: '28px', height: '28px',
-          background: 'rgba(0,0,0,0.7)', border: '1px solid #2a2a2a',
-          color: '#888', cursor: removing ? 'wait' : 'pointer',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '14px',
+          width: '28px', height: '28px', padding: 0, fontSize: '16px', borderRadius: '4px',
         }}
-        onMouseEnter={(e) => { e.currentTarget.style.color = '#ef4444'; e.currentTarget.style.borderColor = '#ef4444'; }}
-        onMouseLeave={(e) => { e.currentTarget.style.color = '#888'; e.currentTarget.style.borderColor = '#2a2a2a'; }}
       >
         ×
-      </button>
+      </Button>
 
       <button
         type="button" onClick={() => onView(auction)}
@@ -235,26 +232,27 @@ export default function WatchlistPage() {
             YOUR WATCHLIST
           </h1>
           <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#666', marginTop: '4px' }}>
-            Auctions you\u2019re tracking. We\u2019ll notify you when they open or close.
+            Auctions you’re tracking. We’ll notify you when they open or close.
           </div>
         </div>
 
         {/* Tabs */}
         <div style={{ display: 'flex', gap: '24px', borderBottom: '1px solid #1a1a1a', marginBottom: '20px' }}>
           {tabs.map((t) => (
-            <button
-              key={t.id} onClick={() => setFilter(t.id)}
+            <Button
+              key={t.id}
+              variant="ghost"
+              size="sm"
+              onClick={() => setFilter(t.id)}
               style={{
-                background: 'transparent', border: 'none',
-                padding: '12px 0', cursor: 'pointer',
-                fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.18em',
+                fontSize: '12px', borderRadius: 0, padding: '12px 0',
                 color: filter === t.id ? '#f5c842' : '#666',
                 borderBottom: filter === t.id ? '2px solid #f5c842' : '2px solid transparent',
                 marginBottom: '-1px',
               }}
             >
               {t.label} {t.count > 0 && <span style={{ color: filter === t.id ? '#f5c842' : '#444' }}>({t.count})</span>}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -280,15 +278,9 @@ export default function WatchlistPage() {
                 ? 'Tap "ADD TO WATCHLIST" on any auction page to start tracking it.'
                 : 'Switch tabs or browse auctions to add more.'}
             </div>
-            <button
-              onClick={() => navigate('/auctions')}
-              style={{
-                fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.1em',
-                color: '#000', background: '#f5c842', border: 'none', padding: '12px 22px', cursor: 'pointer',
-              }}
-            >
+            <Button onClick={() => navigate('/auctions')} style={{ padding: '12px 22px' }}>
               BROWSE AUCTIONS
-            </button>
+            </Button>
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px' }}>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
+import Button from '../components/Button';
 import api from '../lib/api';
 
 const STATUS_CONFIG = {
@@ -88,42 +89,18 @@ function BidCard({ entry, onIncrease, onBidAgain, onView }) {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flexShrink: 0 }}>
           {isActive && status !== 'won' && status !== 'lost' && (
-            <button
-              onClick={() => onIncrease(entry)}
-              style={{
-                fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', letterSpacing: '0.1em',
-                color: '#000', background: '#f5c842', border: 'none', padding: '9px 18px', cursor: 'pointer',
-              }}
-              onMouseEnter={e => e.target.style.background = '#f0b800'}
-              onMouseLeave={e => e.target.style.background = '#f5c842'}
-            >
+            <Button onClick={() => onIncrease(entry)} size="sm" style={{ fontSize: '13px', padding: '9px 18px' }}>
               INCREASE BID
-            </button>
+            </Button>
           )}
           {(status === 'lost' || status === 'outbid') && (
-            <button
-              onClick={() => onBidAgain(entry)}
-              style={{
-                fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', letterSpacing: '0.1em',
-                color: '#fff', background: 'transparent', border: '1px solid #333', padding: '9px 18px', cursor: 'pointer',
-              }}
-              onMouseEnter={e => { e.target.style.borderColor = '#f5c842'; e.target.style.color = '#f5c842'; }}
-              onMouseLeave={e => { e.target.style.borderColor = '#333'; e.target.style.color = '#fff'; }}
-            >
+            <Button onClick={() => onBidAgain(entry)} variant="secondary" size="sm" style={{ fontSize: '13px', padding: '9px 18px' }}>
               BID AGAIN
-            </button>
+            </Button>
           )}
-          <button
-            onClick={() => onView?.(entry)}
-            style={{
-              fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px', letterSpacing: '0.12em',
-              color: '#555', background: 'transparent', border: 'none', padding: '9px 0', cursor: 'pointer', textAlign: 'right',
-            }}
-            onMouseEnter={e => e.target.style.color = '#888'}
-            onMouseLeave={e => e.target.style.color = '#555'}
-          >
+          <Button onClick={() => onView?.(entry)} variant="ghost" size="sm" style={{ fontSize: '11px', justifyContent: 'flex-end' }}>
             VIEW AUCTION →
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -164,14 +141,6 @@ function IncreaseBidModal({ entry, onClose, onSubmit }) {
     placeBid(target);
   };
 
-  const pillStyle = {
-    flex: 1, padding: '10px 0',
-    fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.08em',
-    color: loading ? '#444' : '#f5c842',
-    background: 'transparent', border: '1px solid #2a2a2a',
-    cursor: loading ? 'not-allowed' : 'pointer',
-  };
-
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
       <div style={{ background: '#111', border: '1px solid #2a2a2a', width: '100%', maxWidth: '420px', padding: '32px' }}>
@@ -187,12 +156,12 @@ function IncreaseBidModal({ entry, onClose, onSubmit }) {
 
         {/* Quick-bid pills */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
-          <button type="button" disabled={loading} onClick={() => quickBid(1)} style={pillStyle}>
+          <Button type="button" variant="secondary" size="sm" disabled={loading} onClick={() => quickBid(1)} style={{ flex: 1 }}>
             +₹{inc.toFixed(0)}
-          </button>
-          <button type="button" disabled={loading} onClick={() => quickBid(5)} style={pillStyle}>
+          </Button>
+          <Button type="button" variant="secondary" size="sm" disabled={loading} onClick={() => quickBid(5)} style={{ flex: 1 }}>
             +₹{(inc * 5).toFixed(0)}
-          </button>
+          </Button>
         </div>
 
         <form onSubmit={handleSubmit}>
@@ -206,18 +175,12 @@ function IncreaseBidModal({ entry, onClose, onSubmit }) {
             autoFocus
           />
           <div style={{ display: 'flex', gap: '12px' }}>
-            <button
-              type="button" onClick={onClose}
-              style={{ flex: 1, fontFamily: "'Bebas Neue', sans-serif", fontSize: '16px', letterSpacing: '0.1em', color: '#888', background: 'transparent', border: '1px solid #333', padding: '12px', cursor: 'pointer' }}
-            >
+            <Button type="button" variant="ghost" onClick={onClose} style={{ flex: 1, color: '#888', border: '1px solid #333' }}>
               CANCEL
-            </button>
-            <button
-              type="submit" disabled={loading}
-              style={{ flex: 2, fontFamily: "'Bebas Neue', sans-serif", fontSize: '16px', letterSpacing: '0.1em', color: '#000', background: loading ? '#555' : '#f5c842', border: 'none', padding: '12px', cursor: loading ? 'not-allowed' : 'pointer' }}
-            >
+            </Button>
+            <Button type="submit" disabled={loading} style={{ flex: 2 }}>
               {loading ? 'PLACING...' : 'PLACE CUSTOM BID'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>
@@ -291,18 +254,20 @@ export default function MyBidsPage() {
         {/* Tabs */}
         <div style={{ display: 'flex', borderBottom: '1px solid #1a1a1a', marginBottom: '24px' }}>
           {tabs.map(t => (
-            <button
+            <Button
               key={t.key}
+              variant="ghost"
+              size="sm"
               onClick={() => setTab(t.key)}
               style={{
-                fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.1em',
+                fontSize: '14px', borderRadius: 0,
                 color: tab === t.key ? '#f5c842' : '#555',
-                background: 'transparent', border: 'none', borderBottom: tab === t.key ? '2px solid #f5c842' : '2px solid transparent',
-                padding: '10px 20px', cursor: 'pointer', marginBottom: '-1px',
+                borderBottom: tab === t.key ? '2px solid #f5c842' : '2px solid transparent',
+                padding: '10px 20px', marginBottom: '-1px',
               }}
             >
               {t.label} {t.count > 0 && `(${t.count})`}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -316,12 +281,9 @@ export default function MyBidsPage() {
               {tab === 'active' ? "You don't have any active bids right now." : `No ${tab} bids yet.`}
             </div>
             {tab === 'active' && (
-              <button
-                onClick={() => navigate('/auctions')}
-                style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '16px', letterSpacing: '0.1em', color: '#000', background: '#f5c842', border: 'none', padding: '12px 28px', cursor: 'pointer' }}
-              >
+              <Button onClick={() => navigate('/auctions')} style={{ padding: '12px 28px' }}>
                 BROWSE AUCTIONS
-              </button>
+              </Button>
             )}
           </div>
         ) : (

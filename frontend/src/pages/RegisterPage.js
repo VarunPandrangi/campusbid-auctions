@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import api from '../lib/api';
+import Button from '../components/Button';
+import { FallingPattern } from '../components/FallingPattern';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -71,52 +73,75 @@ export default function RegisterPage() {
 
   const inputStyle = {
     width: '100%', background: '#111', border: '1px solid #2a2a2a', color: '#fff',
-    fontFamily: "'Barlow', sans-serif", fontSize: '14px', padding: '12px 16px',
+    fontFamily: "'Barlow', sans-serif", fontSize: '15px', padding: '13px 16px',
     outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.15s',
   };
 
   const labelStyle = {
-    fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px',
-    letterSpacing: '0.15em', color: '#888', textTransform: 'uppercase',
+    fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px',
+    letterSpacing: '0.15em', color: '#aaa', textTransform: 'uppercase',
     display: 'block', marginBottom: '8px',
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0a0a0a', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100vh', background: '#0a0a0a', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
+
+      {/* Animated background (matches landing page) */}
+      <div style={{ position: 'absolute', inset: 0, zIndex: 0 }}>
+        <FallingPattern
+          color="rgba(239, 68, 68, 0.4)"
+          backgroundColor="transparent"
+          duration={150}
+          blurIntensity="1px"
+          density={1}
+          className="h-full w-full"
+        />
+      </div>
+      <div style={{
+        position: 'absolute', inset: 0, zIndex: 1,
+        background: 'radial-gradient(ellipse 100% 60% at 50% 110%, #0a0a0a 0%, transparent 70%)',
+        pointerEvents: 'none',
+      }} />
 
       {/* Navbar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 40px', borderBottom: '1px solid #1f1f1f' }}>
+      <div style={{ position: 'relative', zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 40px', borderBottom: '1px solid #1f1f1f' }}>
         <Link to="/" style={{ textDecoration: 'none' }}>
-          <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '24px', letterSpacing: '0.08em', color: '#ffffff' }}>
+          <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '26px', letterSpacing: '0.08em', color: '#ffffff' }}>
             CAMPUS<span style={{ color: '#ef4444' }}>BID</span>
           </span>
         </Link>
-        <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 600, fontSize: '13px', letterSpacing: '0.12em', color: '#666' }}>
+        <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 600, fontSize: '14px', letterSpacing: '0.12em', color: '#888' }}>
           ALREADY HAVE AN ACCOUNT?{' '}
           <Link to="/login" style={{ color: '#f5c842', textDecoration: 'none' }}>SIGN IN</Link>
         </span>
       </div>
 
       {/* Main */}
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 24px' }}>
+      <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 24px' }}>
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: 'easeOut' }}
           style={{ width: '100%', maxWidth: '460px' }}
         >
+          {/* Card wrapper for readability over animated background */}
+          <div style={{
+            background: 'rgba(10, 10, 10, 0.78)', backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            border: '1px solid #1f1f1f', padding: '36px 32px',
+          }}>
           {/* Header */}
-          <div style={{ marginBottom: '36px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-              <div style={{ width: '20px', height: '4px', background: '#ef4444' }} />
-              <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px', letterSpacing: '0.2em', color: '#ef4444', textTransform: 'uppercase' }}>
+          <div style={{ marginBottom: '32px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
+              <div style={{ width: '22px', height: '4px', background: '#ef4444' }} />
+              <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '13px', letterSpacing: '0.2em', color: '#ef4444', textTransform: 'uppercase' }}>
                 Student Portal
               </span>
             </div>
-            <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '52px', letterSpacing: '0.04em', color: '#ffffff', margin: 0, lineHeight: 1 }}>
+            <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '56px', letterSpacing: '0.04em', color: '#ffffff', margin: 0, lineHeight: 1 }}>
               CREATE ACCOUNT
             </h1>
-            <p style={{ fontFamily: "'Barlow', sans-serif", fontSize: '14px', color: '#666', marginTop: '8px' }}>
+            <p style={{ fontFamily: "'Barlow', sans-serif", fontSize: '15px', color: '#888', marginTop: '10px' }}>
               Join the campus auction marketplace. Free to use.
             </p>
           </div>
@@ -124,21 +149,18 @@ export default function RegisterPage() {
           {/* Success */}
           {success && (
             <div style={{ background: 'rgba(245,200,66,0.1)', border: '1px solid rgba(245,200,66,0.3)', padding: '16px', marginBottom: '20px' }}>
-              <p style={{ fontFamily: "'Barlow', sans-serif", fontSize: '14px', color: '#f5c842', margin: '0 0 12px 0' }}>
+              <p style={{ fontFamily: "'Barlow', sans-serif", fontSize: '15px', color: '#f5c842', margin: '0 0 12px 0' }}>
                 Account created and verified. You're ready to bid and sell.
               </p>
-              <button
-                onClick={() => navigate('/login')}
-                style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '16px', letterSpacing: '0.1em', color: '#000', background: '#f5c842', border: 'none', padding: '10px 24px', cursor: 'pointer' }}
-              >
+              <Button onClick={() => navigate('/login')}>
                 GO TO SIGN IN
-              </button>
+              </Button>
             </div>
           )}
 
           {/* Error */}
           {error && (
-            <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', padding: '12px 16px', marginBottom: '20px', fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#ef4444' }}>
+            <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', padding: '12px 16px', marginBottom: '20px', fontFamily: "'Barlow', sans-serif", fontSize: '14px', color: '#ef4444' }}>
               {error}
             </div>
           )}
@@ -173,11 +195,11 @@ export default function RegisterPage() {
                   onBlur={e => e.target.style.borderColor = '#2a2a2a'}
                 />
                 {autoAffiliated ? (
-                  <p style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#f5c842', marginTop: '6px' }}>
+                  <p style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#f5c842', marginTop: '6px' }}>
                     Auto-affiliated with {autoAffiliated}
                   </p>
                 ) : (
-                  <p style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#555', marginTop: '6px' }}>
+                  <p style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#888', marginTop: '6px' }}>
                     Use your university email to auto-affiliate, or select below
                   </p>
                 )}
@@ -250,22 +272,17 @@ export default function RegisterPage() {
                 </div>
               )}
 
-              <button
+              <Button
                 type="submit"
+                size="lg"
+                fullWidth
                 disabled={loading}
-                style={{
-                  fontFamily: "'Bebas Neue', sans-serif", fontSize: '20px', letterSpacing: '0.1em',
-                  color: '#000', background: loading ? '#555' : '#f5c842', border: 'none',
-                  padding: '14px', cursor: loading ? 'not-allowed' : 'pointer',
-                  transition: 'background 0.15s', marginTop: '4px',
-                }}
-                onMouseEnter={e => { if (!loading) e.target.style.background = '#f0b800'; }}
-                onMouseLeave={e => { if (!loading) e.target.style.background = '#f5c842'; }}
+                style={{ fontSize: '20px', marginTop: '4px' }}
               >
                 {loading ? 'CREATING ACCOUNT...' : 'CREATE ACCOUNT'}
-              </button>
+              </Button>
 
-              <p style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#444', textAlign: 'center', margin: 0 }}>
+              <p style={{ fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#666', textAlign: 'center', margin: 0 }}>
                 By registering you agree to our terms. Your university affiliation is detected automatically from your email domain.
               </p>
             </form>
@@ -273,13 +290,14 @@ export default function RegisterPage() {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px', margin: '28px 0 0 0' }}>
             <div style={{ flex: 1, height: '1px', background: '#1f1f1f' }} />
-            <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '11px', letterSpacing: '0.15em', color: '#444' }}>OR</span>
+            <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '12px', letterSpacing: '0.15em', color: '#666' }}>OR</span>
             <div style={{ flex: 1, height: '1px', background: '#1f1f1f' }} />
           </div>
-          <p style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#555', textAlign: 'center', marginTop: '20px' }}>
+          <p style={{ fontFamily: "'Barlow', sans-serif", fontSize: '14px', color: '#888', textAlign: 'center', marginTop: '20px' }}>
             Already have an account?{' '}
             <Link to="/login" style={{ color: '#ef4444', fontWeight: 600, textDecoration: 'none' }}>Sign in</Link>
           </p>
+          </div>
         </motion.div>
       </div>
     </div>

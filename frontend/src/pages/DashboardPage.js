@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
+import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 
@@ -53,26 +54,17 @@ function relativeTime(iso, now = Date.now()) {
 // ── small atoms ──
 function SectionHeader({ label, action, onAction }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <div style={{ width: '12px', height: '3px', background: '#f5c842' }} />
-        <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px', letterSpacing: '0.18em', color: '#f5c842' }}>
+        <div style={{ width: '14px', height: '3px', background: '#f5c842' }} />
+        <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '13px', letterSpacing: '0.18em', color: '#f5c842' }}>
           {label}
         </span>
       </div>
       {action && (
-        <button
-          type="button" onClick={onAction}
-          style={{
-            background: 'transparent', border: 'none', padding: 0,
-            fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px',
-            letterSpacing: '0.18em', color: '#888', cursor: 'pointer',
-          }}
-          onMouseEnter={(e) => (e.target.style.color = '#fff')}
-          onMouseLeave={(e) => (e.target.style.color = '#888')}
-        >
+        <Button type="button" variant="ghost" size="sm" onClick={onAction} style={{ fontSize: '12px', padding: 0 }}>
           {action} →
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -82,19 +74,19 @@ function HeroStat({ label, value, hint, accent }) {
   return (
     <div style={{
       background: '#0d0d0d', border: '1px solid #1a1a1a',
-      padding: '18px 20px', flex: 1, minWidth: '160px',
+      padding: '20px 22px', flex: 1, minWidth: '170px',
     }}>
-      <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px', letterSpacing: '0.18em', color: '#555' }}>
+      <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.18em', color: '#777' }}>
         {label}
       </div>
       <div style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '32px',
-        color: accent || '#fff', marginTop: '4px', letterSpacing: '0.04em',
+        fontFamily: "'Bebas Neue', sans-serif", fontSize: '36px',
+        color: accent || '#fff', marginTop: '6px', letterSpacing: '0.04em',
       }}>
         {value}
       </div>
       {hint && (
-        <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#666', marginTop: '2px' }}>
+        <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#888', marginTop: '4px' }}>
           {hint}
         </div>
       )}
@@ -134,19 +126,19 @@ function TileCard({ auction, now, onView, footerLeft, footerRight }) {
           </span>
         )}
       </div>
-      <div style={{ padding: '12px 14px', borderTop: '1px solid #1a1a1a', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+      <div style={{ padding: '14px 16px', borderTop: '1px solid #1a1a1a', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
         <div style={{
-          fontFamily: "'Bebas Neue', sans-serif", fontSize: '15px', color: '#fff', letterSpacing: '0.03em',
-          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginBottom: '6px',
+          fontFamily: "'Bebas Neue', sans-serif", fontSize: '17px', color: '#fff', letterSpacing: '0.03em',
+          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginBottom: '8px',
         }}>
           {auction.title}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '17px', color: '#f5c842' }}>
+          <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '20px', color: '#f5c842' }}>
             {footerLeft != null ? footerLeft : formatRupees(auction.current_price ?? auction.starting_price, { decimals: 0 })}
           </span>
           <span style={{
-            fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '9px', letterSpacing: '0.16em', color: '#888',
+            fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px', letterSpacing: '0.16em', color: '#888',
           }}>
             {footerRight != null ? footerRight : (FORMAT_LABEL[auction.auction_type] || (auction.auction_type || '').toUpperCase())}
           </span>
@@ -172,12 +164,12 @@ function NotificationLine({ item, onClick }) {
       onMouseLeave={(e) => { e.currentTarget.style.background = unread ? 'rgba(245,200,66,0.04)' : 'transparent'; }}
     >
       <div style={{
-        fontFamily: "'Barlow', sans-serif", fontSize: '13px',
-        color: unread ? '#fff' : '#888', fontWeight: unread ? 600 : 400,
+        fontFamily: "'Barlow', sans-serif", fontSize: '14px',
+        color: unread ? '#fff' : '#aaa', fontWeight: unread ? 600 : 400,
       }}>
         {item.title}
       </div>
-      <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#666', marginTop: '2px' }}>
+      <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#888', marginTop: '3px' }}>
         {item.message} · {relativeTime(item.created_at)}
       </div>
     </div>
@@ -267,47 +259,29 @@ export default function DashboardPage() {
     <Layout title="Dashboard">
       <div style={{ padding: '32px 40px', maxWidth: '1280px' }}>
         {/* Header */}
-        <div style={{ marginBottom: '24px' }}>
-          <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px', letterSpacing: '0.18em', color: '#f5c842' }}>
+        <div style={{ marginBottom: '28px' }}>
+          <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '13px', letterSpacing: '0.18em', color: '#f5c842' }}>
             DASHBOARD
           </div>
-          <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '36px', letterSpacing: '0.04em', color: '#fff', margin: '4px 0 0' }}>
+          <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '44px', letterSpacing: '0.04em', color: '#fff', margin: '6px 0 0' }}>
             {greeting}{user?.display_name ? `, ${user.display_name.split(' ')[0]}` : ''}.
           </h1>
-          <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#666', marginTop: '4px' }}>
-            Snapshot of every auction you\u2019re part of right now.
+          <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '15px', color: '#888', marginTop: '6px' }}>
+            Snapshot of every auction you’re part of right now.
           </div>
         </div>
 
         {/* Quick actions */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '24px' }}>
-          <button
-            onClick={() => navigate('/create')}
-            style={{
-              fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.1em',
-              color: '#000', background: '#f5c842', border: 'none', padding: '11px 20px', cursor: 'pointer',
-            }}
-          >
+          <Button onClick={() => navigate('/create')} style={{ padding: '11px 20px' }}>
             + CREATE LISTING
-          </button>
-          <button
-            onClick={() => navigate('/auctions')}
-            style={{
-              fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.1em',
-              color: '#fff', background: 'transparent', border: '1px solid #2a2a2a', padding: '11px 20px', cursor: 'pointer',
-            }}
-          >
+          </Button>
+          <Button variant="secondary" onClick={() => navigate('/auctions')} style={{ padding: '11px 20px' }}>
             BROWSE AUCTIONS
-          </button>
-          <button
-            onClick={() => navigate('/join')}
-            style={{
-              fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.1em',
-              color: '#fff', background: 'transparent', border: '1px solid #2a2a2a', padding: '11px 20px', cursor: 'pointer',
-            }}
-          >
+          </Button>
+          <Button variant="secondary" onClick={() => navigate('/join')} style={{ padding: '11px 20px' }}>
             JOIN PRIVATE
-          </button>
+          </Button>
         </div>
 
         {/* Stats */}
@@ -423,22 +397,15 @@ export default function DashboardPage() {
               {/* Notifications widget */}
               <div style={{ background: '#0d0d0d', border: '1px solid #1a1a1a' }}>
                 <div style={{ padding: '14px 16px', borderBottom: '1px solid #1a1a1a', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px', letterSpacing: '0.18em', color: '#f5c842' }}>
+                  <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '13px', letterSpacing: '0.18em', color: '#f5c842' }}>
                     NOTIFICATIONS{unreadCount > 0 ? ` · ${unreadCount} UNREAD` : ''}
                   </span>
-                  <button
-                    type="button" onClick={() => navigate('/notifications')}
-                    style={{
-                      background: 'transparent', border: 'none', padding: 0,
-                      fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px',
-                      letterSpacing: '0.18em', color: '#888', cursor: 'pointer',
-                    }}
-                  >
+                  <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/notifications')} style={{ fontSize: '12px', padding: 0 }}>
                     SEE ALL →
-                  </button>
+                  </Button>
                 </div>
                 {recentNotifications.length === 0 ? (
-                  <div style={{ padding: '20px 16px', fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#666' }}>
+                  <div style={{ padding: '20px 16px', fontFamily: "'Barlow', sans-serif", fontSize: '14px', color: '#888' }}>
                     Nothing new right now.
                   </div>
                 ) : (
@@ -459,23 +426,16 @@ export default function DashboardPage() {
               {/* Watchlist preview */}
               <div style={{ background: '#0d0d0d', border: '1px solid #1a1a1a' }}>
                 <div style={{ padding: '14px 16px', borderBottom: '1px solid #1a1a1a', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px', letterSpacing: '0.18em', color: '#f5c842' }}>
+                  <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '13px', letterSpacing: '0.18em', color: '#f5c842' }}>
                     WATCHLIST
                   </span>
-                  <button
-                    type="button" onClick={() => navigate('/watchlist')}
-                    style={{
-                      background: 'transparent', border: 'none', padding: 0,
-                      fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px',
-                      letterSpacing: '0.18em', color: '#888', cursor: 'pointer',
-                    }}
-                  >
+                  <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/watchlist')} style={{ fontSize: '12px', padding: 0 }}>
                     SEE ALL →
-                  </button>
+                  </Button>
                 </div>
                 {watchlist.length === 0 ? (
-                  <div style={{ padding: '20px 16px', fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#666' }}>
-                    You haven\u2019t watched any auctions yet.
+                  <div style={{ padding: '20px 16px', fontFamily: "'Barlow', sans-serif", fontSize: '14px', color: '#888' }}>
+                    You haven’t watched any auctions yet.
                   </div>
                 ) : (
                   <div>
@@ -501,15 +461,15 @@ export default function DashboardPage() {
                             )}
                           </div>
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '14px', color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {a.title}
                             </div>
-                            <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#666' }}>
+                            <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#888' }}>
                               {formatRupees(a.current_price ?? a.starting_price, { decimals: 0 })} · {a.status}
                             </div>
                           </div>
                           {closeTimer && (
-                            <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', color: '#f5c842' }}>
+                            <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', color: '#f5c842' }}>
                               {closeTimer}
                             </span>
                           )}
@@ -537,15 +497,9 @@ function EmptyMini({ text, cta, onCta }) {
         {text}
       </div>
       {cta && (
-        <button
-          onClick={onCta}
-          style={{
-            fontFamily: "'Bebas Neue', sans-serif", fontSize: '12px', letterSpacing: '0.1em',
-            color: '#000', background: '#f5c842', border: 'none', padding: '8px 14px', cursor: 'pointer',
-          }}
-        >
+        <Button onClick={onCta} size="sm" style={{ fontSize: '12px', padding: '8px 14px' }}>
           {cta}
-        </button>
+        </Button>
       )}
     </div>
   );

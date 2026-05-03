@@ -68,8 +68,8 @@ export default function Layout({ children, title }) {
         onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent'; }}
       >
         <span style={{
-          fontFamily: "'Bebas Neue', sans-serif", fontSize: '15px', letterSpacing: '0.1em',
-          color: active ? '#000' : '#ccc',
+          fontFamily: "'Bebas Neue', sans-serif", fontSize: '17px', letterSpacing: '0.1em',
+          color: active ? '#000' : '#ddd',
         }}>
           {item.label}
         </span>
@@ -105,9 +105,9 @@ export default function Layout({ children, title }) {
               key={item.label}
               onClick={() => navigate(item.path)}
               style={{
-                fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '13px',
+                fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '14px',
                 letterSpacing: '0.12em', cursor: 'pointer',
-                color: isActive(item.path) ? '#f5c842' : '#888',
+                color: isActive(item.path) ? '#f5c842' : '#aaa',
                 borderBottom: isActive(item.path) ? '2px solid #f5c842' : '2px solid transparent',
                 paddingBottom: '2px', transition: 'color 0.15s',
               }}
@@ -196,14 +196,14 @@ export default function Layout({ children, title }) {
             >
               {user?.display_name ? user.display_name.toUpperCase() : 'GUEST'}
             </div>
-            <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px', letterSpacing: '0.18em', color: '#555', marginTop: '2px' }}>
+            <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.18em', color: '#777', marginTop: '4px' }}>
               STUDENT PORTAL
             </div>
-            <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: user?.verified ? '#f5c842' : '#ef4444', marginTop: '6px' }}>
+            <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: user?.verified ? '#f5c842' : '#ef4444', marginTop: '8px' }}>
               {user?.verified ? 'Verified Account' : 'Unverified Account'}
             </div>
             {user?.university_name && (
-              <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#555', marginTop: '4px' }}>
+              <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#888', marginTop: '4px' }}>
                 {user.university_name}
               </div>
             )}
@@ -214,14 +214,43 @@ export default function Layout({ children, title }) {
             <button
               onClick={() => navigate('/create')}
               style={{
-                width: '100%', fontFamily: "'Bebas Neue', sans-serif", fontSize: '16px',
-                letterSpacing: '0.1em', color: '#000', background: '#f5c842', border: 'none',
-                padding: '12px', cursor: 'pointer', transition: 'background 0.15s',
+                width: '100%',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px',
+                fontFamily: "'Bebas Neue', sans-serif", fontSize: '16px',
+                letterSpacing: '0.12em', color: '#0a0a0a',
+                background: 'linear-gradient(180deg, #ffd24d 0%, #f5c842 55%, #d9a823 100%)',
+                border: '1px solid #b88a14',
+                borderRadius: '6px',
+                padding: '11px 12px',
+                cursor: 'pointer',
+                boxShadow: '0 2px 0 #8a6510, 0 6px 14px rgba(245, 200, 66, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.45)',
+                transform: 'translateY(0)',
+                transition: 'transform 0.08s ease, box-shadow 0.15s ease, filter 0.15s ease',
               }}
-              onMouseEnter={e => e.target.style.background = '#f0b800'}
-              onMouseLeave={e => e.target.style.background = '#f5c842'}
+              onMouseEnter={e => {
+                e.currentTarget.style.transform = 'translateY(-1px)';
+                e.currentTarget.style.boxShadow = '0 3px 0 #8a6510, 0 10px 20px rgba(245, 200, 66, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.55)';
+                e.currentTarget.style.filter = 'brightness(1.04)';
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 2px 0 #8a6510, 0 6px 14px rgba(245, 200, 66, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.45)';
+                e.currentTarget.style.filter = 'none';
+              }}
+              onMouseDown={e => {
+                e.currentTarget.style.transform = 'translateY(1px)';
+                e.currentTarget.style.boxShadow = '0 1px 0 #8a6510, 0 3px 8px rgba(245, 200, 66, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.35)';
+              }}
+              onMouseUp={e => {
+                e.currentTarget.style.transform = 'translateY(-1px)';
+                e.currentTarget.style.boxShadow = '0 3px 0 #8a6510, 0 10px 20px rgba(245, 200, 66, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.55)';
+              }}
             >
-              NEW AUCTION
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span>NEW AUCTION</span>
             </button>
           </div>
 
@@ -248,7 +277,7 @@ export default function Layout({ children, title }) {
             onMouseLeave={e => e.currentTarget.style.color = '#555'}
           >
             <span style={{ fontSize: '14px' }}>→</span>
-            <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '15px', letterSpacing: '0.1em' }}>
+            <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '17px', letterSpacing: '0.1em' }}>
               SIGN OUT
             </span>
           </div>

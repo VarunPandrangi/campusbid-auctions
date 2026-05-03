@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import Layout from '../components/Layout';
+import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 
@@ -211,18 +212,12 @@ function ForwardBidPanel({ auction, myBids, rankSignal, onSubmit, submitting, er
         {ACTIVE_STATUSES.includes(auction.status) && (
           <>
             <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
-              <button
-                type="button" disabled={submitting} onClick={() => quickBid(1)}
-                style={quickPillStyle(submitting)}
-              >
+              <Button type="button" variant="secondary" size="sm" disabled={submitting} onClick={() => quickBid(1)} style={{ flex: 1, padding: '12px 0' }}>
                 +{formatRupees(inc, { decimals: 0 })}
-              </button>
-              <button
-                type="button" disabled={submitting} onClick={() => quickBid(5)}
-                style={quickPillStyle(submitting)}
-              >
+              </Button>
+              <Button type="button" variant="secondary" size="sm" disabled={submitting} onClick={() => quickBid(5)} style={{ flex: 1, padding: '12px 0' }}>
                 +{formatRupees(inc * 5, { decimals: 0 })}
-              </button>
+              </Button>
             </div>
 
             <div style={{ display: 'flex', gap: '0' }}>
@@ -238,32 +233,21 @@ function ForwardBidPanel({ auction, myBids, rankSignal, onSubmit, submitting, er
                 onFocus={(e) => (e.target.style.borderColor = '#f5c842')}
                 onBlur={(e) => (e.target.style.borderColor = '#2a2a2a')}
               />
-              <button
-                type="submit" disabled={submitting}
-                style={{
-                  fontFamily: "'Bebas Neue', sans-serif", fontSize: '15px', letterSpacing: '0.12em',
-                  color: '#000', background: submitting ? '#555' : '#f5c842',
-                  border: 'none', padding: '0 22px', cursor: submitting ? 'not-allowed' : 'pointer',
-                }}
-              >
+              <Button type="submit" disabled={submitting} style={{ fontSize: '15px', padding: '0 22px', borderRadius: 0 }}>
                 {submitting ? '...' : 'BID'}
-              </button>
+              </Button>
             </div>
             <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#666', marginTop: '6px' }}>
               Minimum: {formatRupees(minBid)} · Increment: {formatRupees(inc, { decimals: 0 })}
             </div>
 
             <div style={{ marginTop: '12px' }}>
-              <button
-                type="button" onClick={() => setShowProxy((s) => !s)}
-                style={{
-                  background: 'transparent', border: 'none', padding: 0,
-                  fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px',
-                  letterSpacing: '0.15em', color: showProxy ? '#f5c842' : '#666', cursor: 'pointer',
-                }}
+              <Button
+                type="button" variant="ghost" size="sm" onClick={() => setShowProxy((s) => !s)}
+                style={{ fontSize: '11px', padding: 0, color: showProxy ? '#f5c842' : '#666' }}
               >
                 {showProxy ? '− HIDE PROXY' : '+ ADD PROXY MAX'}
-              </button>
+              </Button>
               {showProxy && (
                 <input
                   type="number" min={minBid + inc} step="1"
@@ -352,16 +336,9 @@ function ReverseBidPanel({ auction, myBids, rankSignal, onSubmit, submitting, er
                 onFocus={(e) => (e.target.style.borderColor = '#f5c842')}
                 onBlur={(e) => (e.target.style.borderColor = '#2a2a2a')}
               />
-              <button
-                type="submit" disabled={submitting}
-                style={{
-                  fontFamily: "'Bebas Neue', sans-serif", fontSize: '15px', letterSpacing: '0.12em',
-                  color: '#000', background: submitting ? '#555' : '#f5c842',
-                  border: 'none', padding: '0 22px', cursor: submitting ? 'not-allowed' : 'pointer',
-                }}
-              >
+              <Button type="submit" disabled={submitting} style={{ fontSize: '15px', padding: '0 22px', borderRadius: 0 }}>
                 {submitting ? '...' : 'PLACE BID'}
-              </button>
+              </Button>
             </div>
           </>
         )}
@@ -445,17 +422,9 @@ function SealedBidPanel({ auction, myBids, onSubmit, submitting, error }) {
                 </div>
               </div>
 
-              <button
-                type="submit" disabled={submitting}
-                style={{
-                  width: '100%', marginTop: '16px',
-                  fontFamily: "'Bebas Neue', sans-serif", fontSize: '16px', letterSpacing: '0.12em',
-                  color: '#000', background: submitting ? '#555' : '#f5c842', border: 'none',
-                  padding: '14px', cursor: submitting ? 'not-allowed' : 'pointer',
-                }}
-              >
+              <Button type="submit" disabled={submitting} fullWidth size="lg" style={{ marginTop: '16px', fontSize: '16px' }}>
                 {submitting ? 'SUBMITTING...' : 'PLACE ONE-TIME BID'}
-              </button>
+              </Button>
               <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#444', marginTop: '6px', textAlign: 'center' }}>
                 Min: {formatRupees(minBid)} · Bids during EXTENDED status are not accepted
               </div>
@@ -495,17 +464,13 @@ function DutchBidPanel({ auction, now, onAccept, submitting, error }) {
 
       {ACTIVE_STATUSES.includes(auction.status) && (
         <>
-          <button
+          <Button
             onClick={onAccept} disabled={submitting}
-            style={{
-              width: '100%', marginTop: '20px',
-              fontFamily: "'Bebas Neue', sans-serif", fontSize: '20px', letterSpacing: '0.12em',
-              color: '#000', background: submitting ? '#555' : '#f5c842', border: 'none',
-              padding: '18px', cursor: submitting ? 'not-allowed' : 'pointer',
-            }}
+            fullWidth size="lg"
+            style={{ marginTop: '20px', fontSize: '20px', padding: '18px' }}
           >
             {submitting ? 'ACCEPTING...' : 'ACCEPT PRICE'}
-          </button>
+          </Button>
           <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#666', marginTop: '6px', textAlign: 'center' }}>
             This action is irrevocable.
           </div>
@@ -672,17 +637,14 @@ function SellerPanel({ auction, onAction, busy }) {
         <span style={{ fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#666' }}>
           Code: <span style={{ color: '#fff', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{auction.code}</span>
         </span>
-        <button
-          type="button" onClick={() => copy(auction.code, 'code')}
-          style={ghostButtonStyle}
-        >
+        <Button type="button" variant="secondary" size="sm" onClick={() => copy(auction.code, 'code')} style={{ fontSize: '10px', padding: '6px 10px' }}>
           {copied === 'code' ? 'COPIED' : 'COPY CODE'}
-        </button>
+        </Button>
         {isPrivate && (
           <>
-            <button type="button" onClick={fetchShareLink} style={ghostButtonStyle}>
+            <Button type="button" variant="secondary" size="sm" onClick={fetchShareLink} style={{ fontSize: '10px', padding: '6px 10px' }}>
               {copied === 'share' ? 'LINK COPIED' : 'GET SHARE LINK'}
-            </button>
+            </Button>
             {shareLink && (
               <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '11px', color: '#888', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '320px' }}>
                 {shareLink}
@@ -992,64 +954,25 @@ function ErrorBox({ text }) {
 }
 function PrimaryButton({ children, disabled, onClick, fluid, style, ...rest }) {
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', letterSpacing: '0.12em',
-        color: '#000', background: disabled ? '#555' : '#f5c842', border: 'none',
-        padding: '10px 18px', cursor: disabled ? 'not-allowed' : 'pointer',
-        flex: fluid ? 1 : 'initial',
-        ...(style || {}),
-      }}
-      {...rest}
-    >
+    <Button type="button" disabled={disabled} onClick={onClick} style={{ flex: fluid ? 1 : 'initial', ...(style || {}) }} {...rest}>
       {children}
-    </button>
+    </Button>
   );
 }
 function SecondaryButton({ children, disabled, onClick, fluid, style }) {
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', letterSpacing: '0.12em',
-        color: '#fff', background: 'transparent', border: '1px solid #2a2a2a',
-        padding: '10px 18px', cursor: disabled ? 'not-allowed' : 'pointer',
-        flex: fluid ? 1 : 'initial',
-        ...(style || {}),
-      }}
-    >
+    <Button type="button" variant="secondary" disabled={disabled} onClick={onClick} style={{ flex: fluid ? 1 : 'initial', ...(style || {}) }}>
       {children}
-    </button>
+    </Button>
   );
 }
 function DangerButton({ children, disabled, onClick }) {
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', letterSpacing: '0.12em',
-        color: '#ef4444', background: 'transparent', border: '1px solid rgba(239,68,68,0.4)',
-        padding: '10px 18px', cursor: disabled ? 'not-allowed' : 'pointer',
-      }}
-    >
+    <Button type="button" variant="danger" disabled={disabled} onClick={onClick}>
       {children}
-    </button>
+    </Button>
   );
 }
-const ghostButtonStyle = {
-  fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px',
-  letterSpacing: '0.18em', color: '#888', background: 'transparent',
-  border: '1px solid #2a2a2a', padding: '6px 10px', cursor: 'pointer',
-};
-const quickPillStyle = (disabled) => ({
-  flex: 1, padding: '12px 0',
-  fontFamily: "'Bebas Neue', sans-serif", fontSize: '15px', letterSpacing: '0.08em',
-  color: disabled ? '#444' : '#f5c842',
-  background: 'transparent', border: '1px solid #2a2a2a',
-  cursor: disabled ? 'not-allowed' : 'pointer',
-});
-
 // ── Main page ──
 export default function AuctionDetailPage() {
   const { auction_id } = useParams();
@@ -1244,13 +1167,9 @@ export default function AuctionDetailPage() {
           <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '32px', color: '#1f1f1f', marginBottom: '10px' }}>
             {pageError}
           </div>
-          <button onClick={() => navigate('/auctions')} style={{
-            marginTop: '16px',
-            fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.1em',
-            color: '#000', background: '#f5c842', border: 'none', padding: '12px 24px', cursor: 'pointer',
-          }}>
+          <Button onClick={() => navigate('/auctions')} style={{ marginTop: '16px', fontSize: '14px', padding: '12px 24px' }}>
             BACK TO LIVE AUCTIONS
-          </button>
+          </Button>
         </div>
       </Layout>
     );
@@ -1282,19 +1201,14 @@ export default function AuctionDetailPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <StatusBadge status={status} />
             {!isSeller && (
-              <button
+              <Button
                 type="button" disabled={busy} onClick={handleWatchToggle}
-                style={{
-                  fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px',
-                  letterSpacing: '0.16em',
-                  color: isWatching ? '#000' : '#ccc',
-                  background: isWatching ? '#f5c842' : 'transparent',
-                  border: `1px solid ${isWatching ? '#f5c842' : '#2a2a2a'}`,
-                  padding: '6px 12px', cursor: busy ? 'not-allowed' : 'pointer',
-                }}
+                variant={isWatching ? 'primary' : 'secondary'}
+                size="sm"
+                style={{ fontSize: '11px', padding: '6px 12px' }}
               >
                 {isWatching ? 'WATCHING' : 'ADD TO WATCHLIST'}
-              </button>
+              </Button>
             )}
             {closeTimer && (
               <span style={{

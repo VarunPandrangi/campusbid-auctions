@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
+import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 
@@ -18,38 +19,6 @@ function relativeTime(iso, now = Date.now()) {
   const d = Math.floor(h / 24);
   if (d < 30) return `${d}d ago`;
   return new Date(iso).toLocaleDateString();
-}
-
-// ── small atoms ──
-function PrimaryButton({ children, disabled, onClick, style }) {
-  return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', letterSpacing: '0.12em',
-        color: '#000', background: disabled ? '#555' : '#f5c842',
-        border: 'none', padding: '10px 18px', cursor: disabled ? 'not-allowed' : 'pointer',
-        ...(style || {}),
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-function SecondaryButton({ children, disabled, onClick }) {
-  return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', letterSpacing: '0.12em',
-        color: '#fff', background: 'transparent', border: '1px solid #2a2a2a',
-        padding: '10px 18px', cursor: disabled ? 'not-allowed' : 'pointer',
-      }}
-    >
-      {children}
-    </button>
-  );
 }
 
 function NotificationRow({ item, now, onClick, onMarkRead }) {
@@ -103,18 +72,16 @@ function NotificationRow({ item, now, onClick, onMarkRead }) {
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
         {unread && (
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={(e) => { e.stopPropagation(); onMarkRead(item.id); }}
-            style={{
-              fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px',
-              letterSpacing: '0.18em', color: '#888', background: 'transparent',
-              border: '1px solid #2a2a2a', padding: '5px 10px', cursor: 'pointer',
-            }}
+            style={{ fontSize: '10px', padding: '5px 10px' }}
             title="Mark as read"
           >
             MARK READ
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -237,32 +204,33 @@ export default function NotificationsPage() {
               NOTIFICATIONS
             </h1>
             <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#666', marginTop: '4px' }}>
-              {unread > 0 ? `${unread} unread` : 'You\u2019re all caught up.'}
+              {unread > 0 ? `${unread} unread` : 'You’re all caught up.'}
             </div>
           </div>
           {unread > 0 && (
-            <SecondaryButton onClick={handleMarkAll} disabled={busy}>
+            <Button variant="secondary" onClick={handleMarkAll} disabled={busy}>
               {busy ? 'MARKING...' : 'MARK ALL AS READ'}
-            </SecondaryButton>
+            </Button>
           )}
         </div>
 
         {/* Filters */}
         <div style={{ display: 'flex', gap: '24px', borderBottom: '1px solid #1a1a1a', marginBottom: '20px' }}>
           {filters.map((t) => (
-            <button
-              key={t.id} onClick={() => setFilter(t.id)}
+            <Button
+              key={t.id}
+              variant="ghost"
+              size="sm"
+              onClick={() => setFilter(t.id)}
               style={{
-                background: 'transparent', border: 'none',
-                padding: '12px 0', cursor: 'pointer',
-                fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.18em',
+                fontSize: '12px', borderRadius: 0, padding: '12px 0',
                 color: filter === t.id ? '#f5c842' : '#666',
                 borderBottom: filter === t.id ? '2px solid #f5c842' : '2px solid transparent',
                 marginBottom: '-1px',
               }}
             >
               {t.label} {t.count > 0 && <span style={{ color: filter === t.id ? '#f5c842' : '#444' }}>({t.count})</span>}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -289,7 +257,7 @@ export default function NotificationsPage() {
                 : 'Switch filters to see other notifications.'}
             </div>
             {filter === 'all' && (
-              <PrimaryButton onClick={() => navigate('/auctions')}>BROWSE AUCTIONS</PrimaryButton>
+              <Button onClick={() => navigate('/auctions')}>BROWSE AUCTIONS</Button>
             )}
           </div>
         ) : (

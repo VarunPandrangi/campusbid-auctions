@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
+import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 import {
@@ -89,7 +90,7 @@ const inputStyle = {
 
 function Label({ children }) {
   return (
-    <label style={{ display: 'block', fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px', letterSpacing: '0.16em', color: '#666', marginBottom: '6px' }}>
+    <label style={{ display: 'block', fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.16em', color: '#888', marginBottom: '8px' }}>
       {children}
     </label>
   );
@@ -97,48 +98,23 @@ function Label({ children }) {
 
 function PrimaryButton({ children, disabled, onClick, fluid, style, type = 'button' }) {
   return (
-    <button
-      type={type} disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', letterSpacing: '0.12em',
-        color: '#000', background: disabled ? '#555' : '#f5c842',
-        border: 'none', padding: '10px 18px', cursor: disabled ? 'not-allowed' : 'pointer',
-        flex: fluid ? 1 : 'initial',
-        ...(style || {}),
-      }}
-    >
+    <Button type={type} disabled={disabled} onClick={onClick} style={{ flex: fluid ? 1 : 'initial', ...(style || {}) }}>
       {children}
-    </button>
+    </Button>
   );
 }
 function SecondaryButton({ children, disabled, onClick, fluid, style }) {
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', letterSpacing: '0.12em',
-        color: '#fff', background: 'transparent', border: '1px solid #2a2a2a',
-        padding: '10px 18px', cursor: disabled ? 'not-allowed' : 'pointer',
-        flex: fluid ? 1 : 'initial',
-        ...(style || {}),
-      }}
-    >
+    <Button type="button" variant="secondary" disabled={disabled} onClick={onClick} style={{ flex: fluid ? 1 : 'initial', ...(style || {}) }}>
       {children}
-    </button>
+    </Button>
   );
 }
 function DangerButton({ children, disabled, onClick }) {
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '13px', letterSpacing: '0.12em',
-        color: '#ef4444', background: 'transparent', border: '1px solid rgba(239,68,68,0.4)',
-        padding: '10px 18px', cursor: disabled ? 'not-allowed' : 'pointer',
-      }}
-    >
+    <Button type="button" variant="danger" disabled={disabled} onClick={onClick}>
       {children}
-    </button>
+    </Button>
   );
 }
 function ErrorBox({ text }) {
@@ -174,15 +150,15 @@ function StarRow({ rating, size = 14 }) {
 
 function Stat({ label, value, hint }) {
   return (
-    <div style={{ background: '#0d0d0d', border: '1px solid #1a1a1a', padding: '14px 18px', minWidth: '160px' }}>
-      <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px', letterSpacing: '0.18em', color: '#555' }}>
+    <div style={{ background: '#0d0d0d', border: '1px solid #1a1a1a', padding: '18px 22px', minWidth: '180px' }}>
+      <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.18em', color: '#777' }}>
         {label}
       </div>
-      <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '24px', color: '#fff', marginTop: '4px', letterSpacing: '0.04em' }}>
+      <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '30px', color: '#fff', marginTop: '6px', letterSpacing: '0.04em' }}>
         {value}
       </div>
       {hint && (
-        <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#666', marginTop: '2px' }}>
+        <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#777', marginTop: '4px' }}>
           {hint}
         </div>
       )}
@@ -239,16 +215,9 @@ function AvatarSelectModal({ initial, onClose, onSave, saving }) {
               {selected ? 'Preview of your new avatar.' : 'No avatar selected — fallback shows your initials.'}
             </div>
             {selected && (
-              <button
-                type="button" onClick={() => setSelected('')}
-                style={{
-                  background: 'transparent', border: '1px solid #2a2a2a',
-                  color: '#888', fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700,
-                  fontSize: '10px', letterSpacing: '0.18em', padding: '6px 10px', cursor: 'pointer',
-                }}
-              >
+              <Button type="button" variant="secondary" size="sm" onClick={() => setSelected('')} style={{ fontSize: '10px', padding: '6px 10px' }}>
                 CLEAR
-              </button>
+              </Button>
             )}
           </div>
 
@@ -477,11 +446,11 @@ function ReviewRow({ review }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '6px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <StarRow rating={review.rating} />
-          <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px', letterSpacing: '0.18em', color: '#666' }}>
+          <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.18em', color: '#888' }}>
             {review.transaction_label || 'Transaction'}
           </span>
         </div>
-        <span style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#555' }}>
+        <span style={{ fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#666' }}>
           {relativeTime(review.created_at)}
         </span>
       </div>
@@ -695,13 +664,9 @@ export default function ProfilePage() {
           <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '32px', color: '#1f1f1f', marginBottom: '10px' }}>
             {pageError || 'Profile unavailable.'}
           </div>
-          <button onClick={() => navigate('/auctions')} style={{
-            marginTop: '16px',
-            fontFamily: "'Bebas Neue', sans-serif", fontSize: '14px', letterSpacing: '0.1em',
-            color: '#000', background: '#f5c842', border: 'none', padding: '12px 24px', cursor: 'pointer',
-          }}>
+          <Button onClick={() => navigate('/auctions')} style={{ marginTop: '16px', fontSize: '14px', padding: '12px 24px' }}>
             BACK TO LIVE AUCTIONS
-          </button>
+          </Button>
         </div>
       </Layout>
     );
@@ -729,63 +694,69 @@ export default function ProfilePage() {
               )}
             </Avatar>
             {isOwn && (
-              <button
-                type="button" onClick={() => setPickingAvatar(true)}
+              <Button
+                type="button" size="sm" onClick={() => setPickingAvatar(true)}
                 style={{
                   position: 'absolute', bottom: '-6px', left: '50%', transform: 'translateX(-50%)',
-                  background: '#f5c842', color: '#000', border: 'none',
-                  fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '9px',
-                  letterSpacing: '0.16em', padding: '4px 10px', cursor: 'pointer',
+                  fontSize: '9px', padding: '4px 10px',
                 }}
               >
                 CHANGE
-              </button>
+              </Button>
             )}
           </div>
 
           <div style={{ flex: 1, minWidth: '260px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-              <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '36px', letterSpacing: '0.04em', color: '#fff', margin: 0, lineHeight: 1.05 }}>
+              <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '44px', letterSpacing: '0.04em', color: '#fff', margin: 0, lineHeight: 1.05 }}>
                 {profile.display_name}
               </h1>
               {isVerified && (
                 <span style={{
-                  fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px', letterSpacing: '0.18em',
-                  color: '#22c55e', background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.3)', padding: '3px 10px',
+                  fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.18em',
+                  color: '#22c55e', background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.3)', padding: '4px 12px',
                 }}>
                   VERIFIED
                 </span>
               )}
               {isSuspended && (
                 <span style={{
-                  fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px', letterSpacing: '0.18em',
-                  color: '#ef4444', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', padding: '3px 10px',
+                  fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.18em',
+                  color: '#ef4444', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', padding: '4px 12px',
                 }}>
                   SUSPENDED
                 </span>
               )}
               {isOwn && (
-                <button type="button" onClick={() => setEditingName(true)} style={{
-                  background: 'transparent', border: '1px solid #2a2a2a', color: '#888',
-                  fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px',
-                  letterSpacing: '0.18em', padding: '4px 10px', cursor: 'pointer',
-                }}>
+                <Button type="button" variant="secondary" size="sm" onClick={() => setEditingName(true)} style={{ fontSize: '12px', padding: '6px 12px' }}>
                   EDIT NAME
-                </button>
+                </Button>
               )}
             </div>
-            <div style={{ marginTop: '6px', fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#888' }}>
-              {profile.role && <>{profile.role.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}</>}
-              {profile.university_name && <> · {profile.university_name}</>}
-              {isOwn && profile.email && <> · <span style={{ color: '#666' }}>{profile.email}</span></>}
+            <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {profile.role && (
+                <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '15px', color: '#bbb' }}>
+                  {profile.role.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
+                </div>
+              )}
+              {profile.university_name && (
+                <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '15px', color: '#888' }}>
+                  {profile.university_name}
+                </div>
+              )}
+              {isOwn && profile.email && (
+                <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '14px', color: '#666' }}>
+                  {profile.email}
+                </div>
+              )}
             </div>
             {trustNote && (
-              <div style={{ marginTop: '6px', fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#666' }}>
+              <div style={{ marginTop: '10px', fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#666' }}>
                 {trustNote}
               </div>
             )}
             {affiliationPending && (
-              <div style={{ marginTop: '8px', fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#f5c842' }}>
+              <div style={{ marginTop: '10px', fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#f5c842' }}>
                 Affiliation request pending review.
               </div>
             )}
@@ -822,19 +793,20 @@ export default function ProfilePage() {
             { id: 'listings', label: `LISTINGS${activeListings.length ? ` (${activeListings.length})` : ''}` },
             { id: 'history', label: `HISTORY${history.length ? ` (${history.length})` : ''}` },
           ].map((t) => (
-            <button
-              key={t.id} onClick={() => setTab(t.id)}
+            <Button
+              key={t.id}
+              variant="ghost"
+              size="sm"
+              onClick={() => setTab(t.id)}
               style={{
-                background: 'transparent', border: 'none',
-                padding: '12px 0', cursor: 'pointer',
-                fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.18em',
+                fontSize: '12px', borderRadius: 0, padding: '12px 0',
                 color: tab === t.id ? '#f5c842' : '#666',
                 borderBottom: tab === t.id ? '2px solid #f5c842' : '2px solid transparent',
                 marginBottom: '-1px',
               }}
             >
               {t.label}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -938,7 +910,7 @@ export default function ProfilePage() {
 function EmptyState({ text }) {
   return (
     <div style={{ padding: '40px 20px', textAlign: 'center', border: '1px dashed #1f1f1f' }}>
-      <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '13px', color: '#666' }}>
+      <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '14px', color: '#888' }}>
         {text}
       </div>
     </div>

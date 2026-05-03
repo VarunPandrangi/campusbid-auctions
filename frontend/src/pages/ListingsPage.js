@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
+import Button from '../components/Button';
 import api from '../lib/api';
 
 // ── constants ──
@@ -89,62 +90,30 @@ const inputStyle = {
 
 function PrimaryButton({ children, disabled, onClick, style, fluid }) {
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '12px', letterSpacing: '0.12em',
-        color: '#000', background: disabled ? '#555' : '#f5c842',
-        border: 'none', padding: '8px 14px', cursor: disabled ? 'not-allowed' : 'pointer',
-        flex: fluid ? 1 : 'initial',
-        ...(style || {}),
-      }}
-    >
+    <Button type="button" size="sm" disabled={disabled} onClick={onClick} style={{ fontSize: '12px', flex: fluid ? 1 : 'initial', ...(style || {}) }}>
       {children}
-    </button>
+    </Button>
   );
 }
 function SecondaryButton({ children, disabled, onClick, fluid, style }) {
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '12px', letterSpacing: '0.12em',
-        color: '#fff', background: 'transparent', border: '1px solid #2a2a2a',
-        padding: '8px 14px', cursor: disabled ? 'not-allowed' : 'pointer',
-        flex: fluid ? 1 : 'initial',
-        ...(style || {}),
-      }}
-    >
+    <Button type="button" variant="secondary" size="sm" disabled={disabled} onClick={onClick} style={{ fontSize: '12px', flex: fluid ? 1 : 'initial', ...(style || {}) }}>
       {children}
-    </button>
+    </Button>
   );
 }
 function DangerButton({ children, disabled, onClick }) {
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Bebas Neue', sans-serif", fontSize: '12px', letterSpacing: '0.12em',
-        color: '#ef4444', background: 'transparent', border: '1px solid rgba(239,68,68,0.4)',
-        padding: '8px 14px', cursor: disabled ? 'not-allowed' : 'pointer',
-      }}
-    >
+    <Button type="button" variant="danger" size="sm" disabled={disabled} onClick={onClick} style={{ fontSize: '12px' }}>
       {children}
-    </button>
+    </Button>
   );
 }
 function GhostButton({ children, disabled, onClick }) {
   return (
-    <button
-      type="button" disabled={disabled} onClick={onClick}
-      style={{
-        fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px',
-        letterSpacing: '0.18em', color: '#888', background: 'transparent',
-        border: '1px solid #2a2a2a', padding: '6px 10px', cursor: 'pointer',
-      }}
-    >
+    <Button type="button" variant="secondary" size="sm" disabled={disabled} onClick={onClick} style={{ fontSize: '10px', padding: '6px 10px' }}>
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -262,16 +231,12 @@ function ListingCard({ auction, now, busy, onAction, onView }) {
               <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '12px', color: '#666', marginTop: '4px' }}>
                 {auction.category && <>{auction.category.toUpperCase()} · </>}
                 Code <span style={{ color: '#888', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{auction.code}</span>
-                <button
-                  type="button" onClick={() => copy(auction.code, 'code')}
-                  style={{
-                    background: 'transparent', border: 'none', color: copied === 'code' ? '#22c55e' : '#666',
-                    cursor: 'pointer', padding: '0 6px',
-                    fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px', letterSpacing: '0.18em',
-                  }}
+                <Button
+                  type="button" variant="ghost" size="sm" onClick={() => copy(auction.code, 'code')}
+                  style={{ color: copied === 'code' ? '#22c55e' : '#666', padding: '0 6px', fontSize: '10px' }}
                 >
                   {copied === 'code' ? 'COPIED' : 'COPY'}
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -694,19 +659,20 @@ export default function ListingsPage() {
         {/* Tabs */}
         <div style={{ display: 'flex', gap: '24px', borderBottom: '1px solid #1a1a1a', marginBottom: '20px' }}>
           {tabs.map((t) => (
-            <button
-              key={t.id} onClick={() => setTab(t.id)}
+            <Button
+              key={t.id}
+              variant="ghost"
+              size="sm"
+              onClick={() => setTab(t.id)}
               style={{
-                background: 'transparent', border: 'none',
-                padding: '12px 0', cursor: 'pointer',
-                fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '12px', letterSpacing: '0.18em',
+                fontSize: '12px', borderRadius: 0, padding: '12px 0',
                 color: tab === t.id ? '#f5c842' : '#666',
                 borderBottom: tab === t.id ? '2px solid #f5c842' : '2px solid transparent',
                 marginBottom: '-1px',
               }}
             >
               {t.label} {t.count > 0 && <span style={{ color: tab === t.id ? '#f5c842' : '#444' }}>({t.count})</span>}
-            </button>
+            </Button>
           ))}
         </div>
 
