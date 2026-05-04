@@ -162,10 +162,18 @@ function Hero({ auction }) {
       <div style={{
         position: 'relative', aspectRatio: '4 / 3',
         background: '#0a0a0a', border: '1px solid #1a1a1a', overflow: 'hidden',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
         {cover ? (
-          <img src={cover} alt={auction.title}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          <img
+            src={cover}
+            alt={auction.title}
+            style={{
+              width: '100%', height: '100%',
+              objectFit: 'contain', objectPosition: 'center',
+              display: 'block',
+            }}
+          />
         ) : (
           <div style={{
             width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',

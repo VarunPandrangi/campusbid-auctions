@@ -81,6 +81,52 @@ PHOTO_POOL: Dict[str, List[str]] = {
     "other":        [_pic("misc-a"),      _pic("misc-b"),      _pic("misc-c")],
 }
 
+ITEM_PHOTOS: Dict[str, str] = {
+    "Calculus: Early Transcendentals (Stewart, 8e) — Excellent": "https://i.ebayimg.com/images/g/F4gAAOSwyHNf9lcL/s-l400.jpg",
+    "Sony WH-1000XM4 wireless headphones": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSkqXQJqPM8SCzxwnDJX1Ol143Lb-qu5U9exg&s",
+    "Mechanical keyboard — Keychron K2 (Brown switches)": "https://keychron.in/wp-content/uploads/2021/04/Keychron-K2-hot-swappable-wireless-mechanical-keyboard-for-Mac-Windows-iOS-Gateron-switch-blue-with-type-C-RGB-white-backlight-aluminum-frame_1800x1800.jpg",
+    "Need a freelance editor for 20-page B.Tech project report": "https://images.template.net/49510/freelance-project-report-template-5wb5d.jpg",
+    "North Face puffer jacket (Men's M, charcoal)": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRBfdj-w99xwHFntW-IYGyRWDF2E8dfoBAL1g&s",
+    "IKEA Kallax 4x4 shelf unit (white, barely used)": "https://www.ikea.com/in/en/images/products/kallax-shelving-unit-with-4-drawers-white__1435807_pe983945_s5.jpg?f=s",
+    "iPhone 12 (128GB, Blue) — barely used, with original box": "https://i.ytimg.com/vi/YH_DCqAmtxQ/maxresdefault.jpg",
+    "Mid-century study desk + drawer (real wood)": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS1wD2ZXh0XCcAnMd5w2MjaDG8uvYCwU4DIAA&s",
+    "Data Structures & Algorithms — CLRS 3rd Edition": "https://richardssoftware.blob.core.windows.net/images/clrs.png",
+    "Vintage IPL signed jersey — collector's piece": "https://topcricketstore.com/cdn/shop/files/rn-image_picker_lib_temp_c35316e8-d703-44ac-9877-e206a786dfeb.jpg?v=1740249971",
+    "Wilson tennis racket (Pro Staff 97, very good)": "https://scssports.in/cdn/shop/files/2_76eb8f35-bfe0-4fb8-b7c1-dc23b1cd34fc.jpg?v=1768829238&width=1200",
+    "iPad Air 4th Gen (64GB, Space Grey) with Smart Folio": "https://istore.co.na/cdn/shop/products/iPadAir_4thGen_SpaceGrey_2048x.png?v=1661417650",
+    "HC Verma Concepts of Physics — Vol 1 + Vol 2 (set)": "https://5.imimg.com/data5/SELLER/Default/2024/4/410570332/HV/IP/AI/133456484/concept-of-physics-by-h-c-verma-part-1-and-2.jpg",
+    "Zara women's blazer (Size S, beige)": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRA4MN0ysRFUVr6P0iVUf9YuydqFBQ1fdrgUA&s",
+    "Need a photographer for farewell event (3 hours, campus)": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRbmvNrYJPA8z_M1Yo_2y69dxqMC1BIJ8EZcg&s",
+    "Need help debugging a React Native app (urgent, 1 week)": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ71DjFJym2EAqKr1ZNwOLCYueq8Q3uFwXlZw&s",
+    "Logitech MX Master 3 mouse (barely used)": "https://images.fonearena.com/blog/wp-content/uploads/2021/02/logitech-mxmaster3-fonearena_4.jpg",
+    "Yamaha FS100C acoustic guitar (with bag and capo)": "https://rukmini1.flixcart.com/image/1500/1500/xif0q/acoustic-guitar/d/c/3/fs100c-yamaha-original-imahfdmsbxvcqjhy.jpeg?q=70",
+    "Brand-new running shoes (Adidas Ultraboost, Size 9)": "https://5.imimg.com/data5/IOS/Default/2022/6/XY/FK/CF/135032960/product-jpeg.png",
+    "Fjällräven Kånken backpack (Navy, 16L)": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcST_qLxEfS4CwUyjBj8CGljXoFogqIL9kmZYg&s",
+    "Lenovo Legion 5 (Ryzen 5, 16GB, 512SSD, GTX 1650)": "https://m.media-amazon.com/images/I/61nw-qe2JyL.jpg",
+    "Badminton set — Yonex rackets x2 + shuttlecocks": "https://rukminim2.flixcart.com/image/300/300/k1118cw0/kit/4/9/y/two-badminton-racquets-and-2-pieces-shuttlecock-black-zr-100-original-imafkztagg6htzdy.jpeg",
+    "Original Marvel comic bundle (Spider-Man, X-Men, 12 issues)": "https://images-fe.ssl-images-amazon.com/images/I/914zPHzusjL._AC_UL495_SR435,495_.jpg",
+    "Canon EOS M50 mirrorless camera (body only)": "https://x.imastudent.com/content/0016848_canon-eos-m6-mark-ii-mirrorless-digital-camera-body-only_360.jpeg",
+    "Engineering Mathematics by B.S. Grewal (44th Edition)": "https://i0.wp.com/2ndbuys.com/wp-content/uploads/2022/12/Higher-Engineering-Mathematics-44th-Edition-by-BS-Grewal-2-more.jpg?resize=300%2C300&ssl=1",
+    "Foldable study table with cup holder (hostel size)": "https://m.media-amazon.com/images/I/41EbxurQIDL._AC_UF894,1000_QL80_.jpg",
+    "H&M women's winter coat (Size M, camel)": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR5qwrwu8N1c7d9AZ5iuFDEtgUoHIcrOy3Isw&s",
+    "Looking for a web designer to build my portfolio (static site)": "https://archive.smashing.media/assets/344dbf88-fdf9-42bb-adb4-46f01eedd629/5ef35a42-cb39-4854-9b4c-b0d4a1b26687/designing-coding-portfolio-mini.jpg",
+    "OnePlus Nord CE 2 (128GB, Gray Mirror)": "https://m.media-amazon.com/images/I/51LLrop8UgL.jpg",
+    "Cricket bat — SG Sunny Tonny + thigh pad": "https://m.media-amazon.com/images/I/61Ze5ybavQS.jpg",
+    "Ukulele — Mahalo MR1 (Soprano) with gig bag": "https://www.bajaao.com/cdn/shop/files/mahalo-soprano-ukuleles-mahalo-mr1-rainbow-series-soprano-ukulele-with-bag-29225280209075.jpg?v=1686188382&width=1000",
+    "Fossil Gen 5 smartwatch (44mm, smoke stainless)": "https://images-static.nykaa.com/media/catalog/product/a/b/abf3f04ftw4024-1.jpg?tr=w-500",
+    "Signed Rohit Sharma bat — framed display piece": "https://www.firmastella.com/wp-content/uploads/admin-ajax-4.jpeg",
+    "Need a Python tutor for 4 sessions (data structures focus)": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTrvjzGCdS5xOUexa9MFkswFZvw08Awfp8LrQ&s",
+}
+
+
+def apply_item_photos(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    for item in items:
+        title = item.get("title")
+        photo = ITEM_PHOTOS.get(title)
+        if photo:
+            item["photos"] = [photo]
+    return items
+
 
 # --------------------------------------------------------------------------- #
 # Tiny HTTP client — no third-party deps                                      #
@@ -330,7 +376,7 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
     return {
 
         # ── VARUN ──────────────────────────────────────────────────────────── #
-        "Varun": [
+        "Varun": apply_item_photos([
             forward(
                 title="Calculus: Early Transcendentals (Stewart, 8e) — Excellent",
                 description="Lightly used, no annotations. Pickup near campus library.",
@@ -349,10 +395,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="electronics", condition="good",
                 starting_price=3500, increment=150, reserve=5000, duration_minutes=300,
             ),
-        ],
+        ]),
 
         # ── JOY ────────────────────────────────────────────────────────────── #
-        "Joy": [
+        "Joy": apply_item_photos([
             reverse(
                 title="Need a freelance editor for 20-page B.Tech project report",
                 description="Looking for proofreading + grammar pass within 48 hours. Lowest bid wins.",
@@ -371,10 +417,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="furniture", condition="good",
                 starting_price=3500, decrement=100, floor=1800, interval_seconds=60, duration_minutes=360,
             ),
-        ],
+        ]),
 
         # ── PRANAV ─────────────────────────────────────────────────────────── #
-        "Pranav": [
+        "Pranav": apply_item_photos([
             sealed(
                 title="iPhone 12 (128GB, Blue) — barely used, with original box",
                 description="Battery health 92%. No scratches. One-time bid per buyer (sealed).",
@@ -393,10 +439,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="textbooks", condition="good",
                 starting_price=800, increment=50, reserve=1200, duration_minutes=240,
             ),
-        ],
+        ]),
 
         # ── THARUN ─────────────────────────────────────────────────────────── #
-        "Tharun": [
+        "Tharun": apply_item_photos([
             dutch(
                 title="Vintage IPL signed jersey — collector's piece",
                 description="Price drops automatically every minute until floor. First accept wins.",
@@ -415,10 +461,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="electronics", condition="like_new",
                 starting_price=35000, duration_minutes=360,
             ),
-        ],
+        ]),
 
         # ── AANYA ──────────────────────────────────────────────────────────── #
-        "Aanya": [
+        "Aanya": apply_item_photos([
             forward(
                 title="HC Verma Concepts of Physics — Vol 1 + Vol 2 (set)",
                 description="JEE prep set. Some highlights in pencil. Both volumes included.",
@@ -437,10 +483,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="services",
                 starting_price=2500, decrement=100, duration_minutes=300,
             ),
-        ],
+        ]),
 
         # ── ISHAAN ─────────────────────────────────────────────────────────── #
-        "Ishaan": [
+        "Ishaan": apply_item_photos([
             reverse(
                 title="Need help debugging a React Native app (urgent, 1 week)",
                 description="Two screens have layout issues on Android. Pay-per-resolution. Lowest bid wins.",
@@ -453,10 +499,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="electronics", condition="like_new",
                 starting_price=4000, increment=200, reserve=5500, duration_minutes=240,
             ),
-        ],
+        ]),
 
         # ── RIYA ───────────────────────────────────────────────────────────── #
-        "Riya": [
+        "Riya": apply_item_photos([
             forward(
                 title="Yamaha FS100C acoustic guitar (with bag and capo)",
                 description="Bought last year, lightly played. Strings are fresh.",
@@ -475,10 +521,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="clothing", condition="good",
                 starting_price=2800, increment=100, reserve=4000, duration_minutes=240,
             ),
-        ],
+        ]),
 
         # ── ARJUN ──────────────────────────────────────────────────────────── #
-        "Arjun": [
+        "Arjun": apply_item_photos([
             sealed(
                 title="Lenovo Legion 5 (Ryzen 5, 16GB, 512SSD, GTX 1650)",
                 description="Used for 1 year of college projects. Battery still around 70%.",
@@ -491,10 +537,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="sports", condition="good",
                 starting_price=1200, increment=50, reserve=1800, duration_minutes=180,
             ),
-        ],
+        ]),
 
         # ── DIYA ───────────────────────────────────────────────────────────── #
-        "Diya": [
+        "Diya": apply_item_photos([
             forward(
                 title="Original Marvel comic bundle (Spider-Man, X-Men, 12 issues)",
                 description="Single owner since release. Stored in plastic sleeves.",
@@ -507,10 +553,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="electronics", condition="like_new",
                 starting_price=28000, duration_minutes=360,
             ),
-        ],
+        ]),
 
         # ── MIHIR ──────────────────────────────────────────────────────────── #
-        "Mihir": [
+        "Mihir": apply_item_photos([
             forward(
                 title="Engineering Mathematics by B.S. Grewal (44th Edition)",
                 description="Clean copy, no annotations. Must-have for first years.",
@@ -523,10 +569,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="furniture", condition="good",
                 starting_price=1800, decrement=50, floor=800, interval_seconds=60, duration_minutes=300,
             ),
-        ],
+        ]),
 
         # ── SNEHA ──────────────────────────────────────────────────────────── #
-        "Sneha": [
+        "Sneha": apply_item_photos([
             forward(
                 title="H&M women's winter coat (Size M, camel)",
                 description="Wore it twice. Dry-cleaned and stored. Buttons all intact.",
@@ -539,10 +585,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="services",
                 starting_price=4000, decrement=200, duration_minutes=300,
             ),
-        ],
+        ]),
 
         # ── ROHAN ──────────────────────────────────────────────────────────── #
-        "Rohan": [
+        "Rohan": apply_item_photos([
             sealed(
                 title="OnePlus Nord CE 2 (128GB, Gray Mirror)",
                 description="9 months old. Screen has no cracks. Original charger included.",
@@ -555,10 +601,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="sports", condition="good",
                 starting_price=1500, increment=100, reserve=2200, duration_minutes=240,
             ),
-        ],
+        ]),
 
         # ── PRIYA ──────────────────────────────────────────────────────────── #
-        "Priya": [
+        "Priya": apply_item_photos([
             forward(
                 title="Ukulele — Mahalo MR1 (Soprano) with gig bag",
                 description="Played occasionally. Good for beginners. Tuner included.",
@@ -571,10 +617,10 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="electronics", condition="good",
                 starting_price=8000, duration_minutes=360,
             ),
-        ],
+        ]),
 
         # ── KARAN ──────────────────────────────────────────────────────────── #
-        "Karan": [
+        "Karan": apply_item_photos([
             dutch(
                 title="Signed Rohit Sharma bat — framed display piece",
                 description="Authenticity certificate included. Not for playing. Price drops every minute.",
@@ -587,7 +633,7 @@ def auction_roster() -> Dict[str, List[Dict[str, Any]]]:
                 category="services",
                 starting_price=800, decrement=25, duration_minutes=240,
             ),
-        ],
+        ]),
     }
 
 

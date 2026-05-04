@@ -122,10 +122,11 @@ function AuctionCard({ auction, now, onPlaceBid }) {
       <div style={{
         position: 'relative', aspectRatio: '4 / 3', background: '#0a0a0a',
         borderBottom: '1px solid #1a1a1a', overflow: 'hidden',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
         {cover ? (
           <img src={cover} alt={auction.title}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
         ) : (
           <div style={{
             width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
