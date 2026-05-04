@@ -9,7 +9,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 import redis.asyncio as redis_async
 import bcrypt
 from pydantic import BaseModel, Field
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from cryptography.fernet import Fernet
@@ -413,10 +413,25 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
+_DANGEROUS_TAG_RE = re.compile(
+    r"<\s*(script|style|iframe|object|embed|noscript|svg)\b[^>]*>.*?<\s*/\s*\1\s*>",
+    flags=re.IGNORECASE | re.DOTALL,
+)
+_OPEN_DANGEROUS_TAG_RE = re.compile(
+    r"<\s*(script|style|iframe|object|embed|noscript|svg)\b[^>]*>.*",
+    flags=re.IGNORECASE | re.DOTALL,
+)
+
+
 def strip_html(value: Any) -> Any:
     if not isinstance(value, str):
         return value
-    return re.sub(r"<[^>]*>", "", value).strip()
+    # Drop dangerous tags WITH their inner content first, before the generic tag
+    # stripper turns "<script>alert(1)</script>" into "alert(1)".
+    cleaned = _DANGEROUS_TAG_RE.sub("", value)
+    cleaned = _OPEN_DANGEROUS_TAG_RE.sub("", cleaned)
+    cleaned = re.sub(r"<[^>]*>", "", cleaned)
+    return cleaned.strip()
 
 
 def clean_doc(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -473,9 +488,13 @@ def sort_value_for(auction: Dict[str, Any], sort: str) -> Any:
     if sort == "newest":
         return auction.get("created_at") or now_utc()
     if sort in ["price_low", "price_high"]:
+        # Sort sealed bids by their public (starting) price so the running high
+        # bid amount can't be inferred from sort order.
+        if auction.get("auction_type") == "sealed_bid" and auction.get("status") in ACTIVE_STATUSES:
+            return float(auction.get("starting_price", 0))
         return float(auction.get("current_price", 0))
     if sort == "active":
-        return int(auction.get("bid_count", 0))
+        return int(auction.get("bid_count", 0) or 0)
     return auction.get("end_time") or now_utc() + timedelta(days=999)
 
 
@@ -768,12 +787,19 @@ def hide_private_fields(auction: Dict[str, Any], user: Optional[Dict[str, Any]] 
         auction.pop("invitees", None)
         auction.pop("invited_user_ids", None)
         auction.pop("joined_user_ids", None)
+        # Don't leak the watcher list. Replace with a per-viewer boolean so the FE
+        # can still show the "Add to Watchlist" / "Remove from Watchlist" toggle.
+        watchers = auction.pop("watchers", []) or []
+        auction["is_watching"] = bool(user) and user.get("id") in watchers
     if not is_seller and not is_winner:
         auction.pop("payment_status", None)
     auction["reserve_status"] = "Met" if auction.get("reserve_met") else "Not Yet Met"
     if auction.get("auction_type") == "sealed_bid" and auction.get("status") in ACTIVE_STATUSES and not is_seller:
         auction["bid_count"] = None
         auction.pop("reserve_status", None)
+        # Sealed bid: don't leak the running high while bidding is open. Show the
+        # starting price as the public price so list/sort don't expose info either.
+        auction["current_price"] = auction.get("starting_price")
     if is_seller and auction.get("status") == "FAILED":
         if auction.get("failure_reason") == "RESERVE_NOT_MET" and auction.get("winning_amount") is not None and auction.get("reserve_price") is not None:
             auction["reserve_gap"] = round(float(auction["reserve_price"]) - float(auction["winning_amount"]), 2)
@@ -1180,7 +1206,13 @@ async def register(data: RegisterIn, request: Request):
         raise HTTPException(status_code=400, detail="Email already registered")
     tenant = await tenant_by_email(email)
     if data.university_id and not tenant:
-        tenant = await db.tenants.find_one({"id": data.university_id}, {"_id": 0})
+        # Honor university_id only if the email's domain matches the tenant. Otherwise users
+        # could self-affiliate to any university by passing its id with a generic @gmail address.
+        candidate = await db.tenants.find_one({"id": data.university_id}, {"_id": 0})
+        if candidate:
+            email_domain = email.split("@")[-1] if "@" in email else ""
+            if email_domain and email_domain == (candidate.get("domain") or "").lower():
+                tenant = candidate
     token = secrets.token_urlsafe(24)
     user = {"id": new_id(), "email": email, "password_hash": hash_password(data.password), "display_name": strip_html(data.display_name), "profile_picture": "", "role": "student", "verified": False, "verification_token": token, "reset_token": None, "tenant_id": tenant.get("id") if tenant else None, "university_name": tenant.get("name") if tenant else None, "suspended": False, "completed_auctions": 0, "rating_avg": 0, "rating_count": 0, "account_status": "ACTIVE", "created_at": now_utc()}
     await db.users.insert_one(user)
@@ -1471,26 +1503,48 @@ async def list_auctions(keyword: str = "", category: str = "", format: str = "",
     if category:
         query["category"] = category
     if format:
-        query["auction_type"] = format
+        # Accept comma-separated formats so the FE can multi-select without losing
+        # pagination correctness from client-side filtering.
+        formats = [f.strip() for f in format.split(",") if f.strip()]
+        if len(formats) == 1:
+            query["auction_type"] = formats[0]
+        elif len(formats) > 1:
+            query["auction_type"] = {"$in": formats}
     if status:
         status_map = {"published": "PUBLISHED", "open": {"$in": ["OPEN", "EXTENDED"]}, "closed": {"$in": ["AWARDED", "FAILED", "CANCELLED"]}}
         query["status"] = status_map.get(status, status.upper())
-    if min_price is not None or max_price is not None:
-        query["current_price"] = {}
-        if min_price is not None:
-            query["current_price"]["$gte"] = min_price
-        if max_price is not None:
-            query["current_price"]["$lte"] = max_price
     if university:
         query["tenant_id"] = university
     if closing_soon:
-        # Plan §6.8: closing_soon means active auctions closing in next 2 hours
+        # Plan §6.8: closing_soon means active auctions closing in next 2 hours.
+        # AND with any explicit status filter rather than overwriting it.
         query["end_time"] = {"$lte": now_utc() + timedelta(hours=2), "$gte": now_utc()}
-        query["status"] = {"$in": ["OPEN", "EXTENDED"]}
+        active_filter = {"$in": ["OPEN", "EXTENDED"]}
+        if "status" in query:
+            existing = query.pop("status")
+            query["$and"] = query.get("$and", []) + [{"status": existing}, {"status": active_filter}]
+        else:
+            query["status"] = active_filter
     if keyword:
         query["$or"] = [{"title": {"$regex": re.escape(keyword), "$options": "i"}}, {"description": {"$regex": re.escape(keyword), "$options": "i"}}, {"category": {"$regex": re.escape(keyword), "$options": "i"}}]
     candidates = await db.auctions.find(query, {"_id": 0}).to_list(1000)
     visible = [a for a in candidates if a.get("visibility") != "private" and can_access(a, user)]
+    # Price filter is applied in-memory so we can honor format-specific semantics:
+    # sealed_bid auctions filter on starting_price (their public price) while the
+    # auction is still open; everything else uses current_price.
+    if min_price is not None or max_price is not None:
+        def public_price_for_filter(a: Dict[str, Any]) -> float:
+            if a.get("auction_type") == "sealed_bid" and a.get("status") in ACTIVE_STATUSES:
+                return float(a.get("starting_price", 0))
+            return float(a.get("current_price", a.get("starting_price", 0)) or 0)
+        def in_range(a: Dict[str, Any]) -> bool:
+            p = public_price_for_filter(a)
+            if min_price is not None and p < min_price:
+                return False
+            if max_price is not None and p > max_price:
+                return False
+            return True
+        visible = [a for a in visible if in_range(a)]
     reverse = sort in ["newest", "price_high", "active"]
     visible.sort(key=lambda a: (sort_value_for(a, sort), a.get("id")), reverse=reverse)
     parsed_cursor = parse_cursor(cursor)
@@ -1816,64 +1870,113 @@ async def check_anti_snipe(auction: Dict[str, Any]):
 
 
 async def resolve_proxy(auction_id: str, triggering_user: str):
+    # eBay-style proxy resolution. Each round:
+    #   1. Look up the current leader (whoever holds current_price).
+    #   2. Among active proxies *not* owned by the leader, pick the one with the
+    #      highest cap (forward) / lowest floor (reverse).
+    #   3. Have that proxy bid only the minimum needed to lead — i.e. one step
+    #      past either the current price or the second-best proxy's cap/floor,
+    #      whichever is higher/lower. Capped by the proxy's own limit.
+    #   4. If the best proxy can't even outbid the leader by one step, all
+    #      remaining proxies are exhausted.
+    # Loops until no proxy can challenge, with a safety bound.
     auction = await db.auctions.find_one({"id": auction_id}, {"_id": 0})
     if not auction or auction.get("auction_type") not in ["forward", "reverse"]:
         return
-    for _ in range(10):
-        current = float(auction.get("current_price", 0))
-        proxies = await db.proxy_bids.find({"auction_id": auction_id, "active": True, "bidder_id": {"$ne": triggering_user}}, {"_id": 0}).sort("created_at", 1).to_list(100)
-        made = False
+    forward = auction["auction_type"] == "forward"
+    step = float(auction.get("increment_amount", 1)) if forward else float(auction.get("decrement_amount", 1))
+    notified_outbid: set = set()
+
+    for _ in range(20):
+        auction = await db.auctions.find_one({"id": auction_id}, {"_id": 0})
+        if not auction:
+            return
+        current = float(auction.get("current_price", auction.get("starting_price", 0)))
+
+        last_bid = await db.bids.find_one(
+            {"auction_id": auction_id}, {"_id": 0}, sort=[("timestamp", -1)]
+        )
+        leader_id = last_bid["bidder_id"] if last_bid else None
+
+        proxies = await db.proxy_bids.find(
+            {"auction_id": auction_id, "active": True, "bidder_id": {"$ne": leader_id}},
+            {"_id": 0},
+        ).to_list(100)
+
+        valid: List[Tuple[Dict[str, Any], float]] = []
         for proxy in proxies:
-            bidder = await db.users.find_one({"id": proxy["bidder_id"], "suspended": {"$ne": True}}, {"_id": 0})
+            bidder = await db.users.find_one(
+                {"id": proxy["bidder_id"], "suspended": {"$ne": True}}, {"_id": 0}
+            )
             if not bidder:
                 continue
-            limit = decrypt_amount(proxy["encrypted_amount"])
-            if auction["auction_type"] == "forward":
-                target = min(limit, current + float(auction.get("increment_amount", 1)))
-                if target > current and limit >= target:
-                    await record_bid(auction, proxy["bidder_id"], target, "proxy")
-                    await notify(triggering_user, "You have been outbid", f"A proxy bid raised {auction['title']} to â‚¹{target:g}", auction_id)
-                    triggering_last = await db.bids.find_one({"auction_id": auction_id, "bidder_id": triggering_user}, {"_id": 0}, sort=[("timestamp", -1)])
-                    await ws_manager.emit_user(
-                        triggering_user,
-                        {
-                            "type": "outbid",
-                            "auction_id": auction_id,
-                            "newPrice": target,
-                            "yourLastBid": float(triggering_last["amount"]) if triggering_last else None,
-                        },
-                    )
-                    auction = await db.auctions.find_one({"id": auction_id}, {"_id": 0})
-                    made = True
-                    break
-                else:
-                    await db.proxy_bids.update_one({"id": proxy["id"]}, {"$set": {"active": False, "exhausted_at": now_utc()}})
-                    await notify(proxy["bidder_id"], "Proxy exhausted", f"Your proxy bid has been exceeded on {auction['title']}. Current price is {current:g}.", auction_id)
-                    await audit("PROXY_EXHAUSTED", proxy["bidder_id"], "auction", auction_id, {"direction": "forward", "limit": limit})
-            else:
-                target = max(limit, current - float(auction.get("decrement_amount", 1)))
-                if target < current and limit <= target and target >= 1:
-                    await record_bid(auction, proxy["bidder_id"], target, "proxy")
-                    await notify(triggering_user, "You have been undercut", f"A reverse proxy bid moved {auction['title']} to â‚¹{target:g}", auction_id)
-                    triggering_last = await db.bids.find_one({"auction_id": auction_id, "bidder_id": triggering_user}, {"_id": 0}, sort=[("timestamp", -1)])
-                    await ws_manager.emit_user(
-                        triggering_user,
-                        {
-                            "type": "outbid",
-                            "auction_id": auction_id,
-                            "newPrice": target,
-                            "yourLastBid": float(triggering_last["amount"]) if triggering_last else None,
-                        },
-                    )
-                    auction = await db.auctions.find_one({"id": auction_id}, {"_id": 0})
-                    made = True
-                    break
-                else:
-                    await db.proxy_bids.update_one({"id": proxy["id"]}, {"$set": {"active": False, "exhausted_at": now_utc()}})
-                    await notify(proxy["bidder_id"], "Reverse proxy exhausted", f"Your reverse proxy floor has been reached on {auction['title']}. Current price is {current:g}.", auction_id)
-                    await audit("PROXY_EXHAUSTED", proxy["bidder_id"], "auction", auction_id, {"direction": "reverse", "limit": limit})
-        if not made:
+            valid.append((proxy, decrypt_amount(proxy["encrypted_amount"])))
+        if not valid:
             break
+
+        valid.sort(key=lambda x: x[1], reverse=forward)
+        best_proxy, best_limit = valid[0]
+        runner_up = valid[1][1] if len(valid) >= 2 else None
+
+        if forward:
+            required = current + step
+            if runner_up is not None:
+                required = max(required, runner_up + step)
+            can_lead = best_limit >= required
+        else:
+            required = current - step
+            if runner_up is not None:
+                required = min(required, runner_up - step)
+            can_lead = required >= 1 and best_limit <= required
+
+        if not can_lead:
+            for proxy, limit in valid:
+                await db.proxy_bids.update_one(
+                    {"id": proxy["id"]},
+                    {"$set": {"active": False, "exhausted_at": now_utc()}},
+                )
+                if forward:
+                    await notify(
+                        proxy["bidder_id"], "Proxy exhausted",
+                        f"Your proxy bid has been exceeded on {auction['title']}. Current price is {current:g}.",
+                        auction_id,
+                    )
+                    await audit("PROXY_EXHAUSTED", proxy["bidder_id"], "auction", auction_id, {"direction": "forward", "limit": limit})
+                else:
+                    await notify(
+                        proxy["bidder_id"], "Reverse proxy exhausted",
+                        f"Your reverse proxy floor has been reached on {auction['title']}. Current price is {current:g}.",
+                        auction_id,
+                    )
+                    await audit("PROXY_EXHAUSTED", proxy["bidder_id"], "auction", auction_id, {"direction": "reverse", "limit": limit})
+            break
+
+        target = min(best_limit, required) if forward else max(best_limit, required)
+        await record_bid(auction, best_proxy["bidder_id"], target, "proxy")
+
+        if leader_id and leader_id != best_proxy["bidder_id"] and leader_id not in notified_outbid:
+            notified_outbid.add(leader_id)
+            prev_last = await db.bids.find_one(
+                {"auction_id": auction_id, "bidder_id": leader_id},
+                {"_id": 0},
+                sort=[("timestamp", -1)],
+            )
+            if forward:
+                title = "You have been outbid"
+                body = f"A proxy bid raised {auction['title']} to ₹{target:g}"
+            else:
+                title = "You have been undercut"
+                body = f"A reverse proxy bid moved {auction['title']} to ₹{target:g}"
+            await notify(leader_id, title, body, auction_id)
+            await ws_manager.emit_user(
+                leader_id,
+                {
+                    "type": "outbid",
+                    "auction_id": auction_id,
+                    "newPrice": target,
+                    "yourLastBid": float(prev_last["amount"]) if prev_last else None,
+                },
+            )
 
 
 @api_router.post("/auctions/{auction_id}/bids", status_code=201)
@@ -1950,11 +2053,11 @@ async def place_bid(auction_id: str, data: BidIn, user: Dict[str, Any] = Depends
         signal = await rank_signal(auction_id, user["id"])
         if auction["auction_type"] != "sealed_bid":
             await ws_manager.emit_user(user["id"], {"type": "rank_signal", "auction_id": auction_id, "signal": signal})
-        await notify(user["id"], "Bid accepted", f"Bid of â‚¹{amount:g} placed successfully", auction_id)
+        await notify(user["id"], "Bid accepted", f"Bid of ₹{amount:g} placed successfully", auction_id)
         seller = await db.users.find_one({"id": auction["seller_id"]}, {"_id": 0})
         if seller:
             await notify(seller["id"], "Bid on your auction", f"A bid was placed on {auction['title']}", auction_id)
-        return {"message": f"Bid of â‚¹{amount:g} placed successfully", "bid": serialize(bid), "auction": hide_private_fields(latest, user), "rank_signal": signal}
+        return {"message": f"Bid of ₹{amount:g} placed successfully", "bid": serialize(bid), "auction": hide_private_fields(latest, user), "rank_signal": signal}
     finally:
         await release_auction_processing_lock(lock_handle)
 
@@ -1990,11 +2093,11 @@ async def accept_dutch(auction_id: str, user: Dict[str, Any] = Depends(get_curre
         await audit("AUCTION_CLOSED", user["id"], "auction", auction_id, {"status": "CLOSED", "reason": "DUTCH_ACCEPT"})
         await db.auctions.update_one({"id": auction_id}, {"$set": {"status": "AWARDED", "winner_id": user["id"], "winning_amount": price, "closed_at": now_utc(), "review_unlock_at": now_utc() + timedelta(hours=1), "review_lock_at": now_utc() + timedelta(days=30), "reserve_met": True, "payment_status": "UNPAID"}})
         await audit("DUTCH_ACCEPTED", user["id"], "auction", auction_id, {"price": price})
-        await notify(auction["seller_id"], "Dutch auction accepted", f"{auction['title']} accepted at â‚¹{price:g}", auction_id, "high")
-        await notify(user["id"], "You won a Dutch auction", f"Accepted at server price â‚¹{price:g}", auction_id, "high")
+        await notify(auction["seller_id"], "Dutch auction accepted", f"{auction['title']} accepted at ₹{price:g}", auction_id, "high")
+        await notify(user["id"], "You won a Dutch auction", f"Accepted at server price ₹{price:g}", auction_id, "high")
         await ws_manager.emit_room(f"auction:{auction_id}", {"type": "dutch_accepted", "auction_id": auction_id, "finalPrice": price, "status": "AWARDED"})
         await clear_auction_schedule(auction_id)
-        return {"message": f"Accepted at â‚¹{price:g}", "bid": serialize(bid), "auction": hide_private_fields(await get_auction_or_404(auction_id), user)}
+        return {"message": f"Accepted at ₹{price:g}", "bid": serialize(bid), "auction": hide_private_fields(await get_auction_or_404(auction_id), user)}
     finally:
         await release_auction_processing_lock(lock_handle)
 
@@ -2135,6 +2238,8 @@ async def watch_auction(auction_id: str, user: Dict[str, Any] = Depends(get_curr
     auction = await get_auction_or_404(auction_id)
     if not can_access(auction, user):
         raise HTTPException(status_code=403, detail="You do not have access to this auction")
+    if user["id"] == auction.get("seller_id"):
+        raise HTTPException(status_code=400, detail="You cannot watch your own auction")
     await db.auctions.update_one({"id": auction_id}, {"$addToSet": {"watchers": user["id"]}})
     await db.watchlist.update_one({"user_id": user["id"], "auction_id": auction_id}, {"$set": {"user_id": user["id"], "auction_id": auction_id, "created_at": now_utc()}}, upsert=True)
     return {"message": "Added to watchlist"}

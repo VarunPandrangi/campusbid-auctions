@@ -481,6 +481,14 @@ function ReviewRow({ review }) {
 }
 
 // ── History row (for closed transactions) ──
+function historyVerb(role, status) {
+  if (role === 'winner') return 'Won';
+  if (status === 'AWARDED' || status === 'ARCHIVED') return 'Sold';
+  if (status === 'FAILED') return 'Failed';
+  if (status === 'CANCELLED') return 'Cancelled';
+  return 'Listed';
+}
+
 function HistoryRow({ entry }) {
   const cfg = STATUS_STYLE[entry.status] || STATUS_STYLE.ARCHIVED;
   return (
@@ -490,7 +498,7 @@ function HistoryRow({ entry }) {
           {entry.title || 'Auction'}
         </div>
         <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#666' }}>
-          {entry.role === 'winner' ? 'Won' : 'Sold'} · {relativeTime(entry.closed_at)}
+          {historyVerb(entry.role, entry.status)} · {relativeTime(entry.closed_at)}
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

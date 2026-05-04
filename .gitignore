@@ -31,10 +31,13 @@ yarn-error.log*
 .vscode/
 *.swp
 
-# Local env overrides (the committed .env files are local-dev defaults; ignore secret variants)
+# Local env overrides
+.env
 .env.local
 .env.*.local
+backend/.env
 backend/.env.local
+frontend/.env
 frontend/.env.local
 
 # Coverage / testing
@@ -42,4 +45,3 @@ frontend/.env.local
 .pytest_cache/
 htmlcov/
 coverage/
-.env

@@ -448,8 +448,9 @@ export default function LiveAuctionsPage() {
   const buildParams = useCallback((cur, { fresh = false } = {}) => {
     const p = { limit: PAGE_LIMIT };
     if (filters.keyword) p.keyword = filters.keyword;
-    // Backend takes a single `format`; if exactly one is selected, use it.
-    if (filters.formats.length === 1) p.format = filters.formats[0];
+    // Backend accepts a comma-separated list of formats — multi-select goes server-side
+    // so pagination stays correct.
+    if (filters.formats.length > 0) p.format = filters.formats.join(',');
     if (filters.university) p.university = filters.university;
     if (filters.minPrice) p.min_price = parseFloat(filters.minPrice);
     if (filters.maxPrice) p.max_price = parseFloat(filters.maxPrice);
@@ -460,11 +461,6 @@ export default function LiveAuctionsPage() {
     return p;
   }, [filters]);
 
-  const applyClientFormatFilter = useCallback((items) => {
-    if (filters.formats.length <= 1) return items;
-    return items.filter((a) => filters.formats.includes(a.auction_type));
-  }, [filters.formats]);
-
   // (Re)fetch when filters change.
   useEffect(() => {
     let cancelled = false;
@@ -473,7 +469,7 @@ export default function LiveAuctionsPage() {
     api.get('/auctions', { params: buildParams('') })
       .then(({ data }) => {
         if (cancelled) return;
-        setAuctions(applyClientFormatFilter(data.items || []));
+        setAuctions(data.items || []);
         const next = data.next_cursor || data.cursor || '';
         setCursor(next);
         setHasMore(Boolean(next));
@@ -486,14 +482,14 @@ export default function LiveAuctionsPage() {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [buildParams, applyClientFormatFilter]);
+  }, [buildParams]);
 
   const loadMore = async () => {
     if (!cursor || loading) return;
     setLoading(true);
     try {
       const { data } = await api.get('/auctions', { params: buildParams(cursor) });
-      setAuctions((prev) => [...prev, ...applyClientFormatFilter(data.items || [])]);
+      setAuctions((prev) => [...prev, ...(data.items || [])]);
       const next = data.next_cursor || data.cursor || '';
       setCursor(next);
       setHasMore(Boolean(next));
@@ -540,7 +536,7 @@ export default function LiveAuctionsPage() {
     setLoading(true);
     try {
       const { data } = await api.get('/auctions', { params: buildParams('', { fresh: true }) });
-      setAuctions(applyClientFormatFilter(data.items || []));
+      setAuctions(data.items || []);
       const next = data.next_cursor || data.cursor || '';
       setCursor(next);
       setHasMore(Boolean(next));

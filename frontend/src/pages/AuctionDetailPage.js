@@ -1223,7 +1223,7 @@ export default function AuctionDetailPage() {
 
   const handleWatchToggle = async () => {
     if (!auction || !user) { navigate('/login'); return; }
-    const watching = (auction.watchers || []).includes(user.id);
+    const watching = auction.is_watching ?? (auction.watchers || []).includes(user.id);
     setBusy(true);
     try {
       if (watching) {
@@ -1283,6 +1283,7 @@ export default function AuctionDetailPage() {
 
   const isWatching = useMemo(() => {
     if (!auction || !user) return false;
+    if (typeof auction.is_watching === 'boolean') return auction.is_watching;
     return (auction.watchers || []).includes(user.id);
   }, [auction, user]);
 
