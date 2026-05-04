@@ -1,9 +1,14 @@
 import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { FileUploaderRegular } from '@uploadcare/react-uploader';
+import '@uploadcare/react-uploader/core.css';
 import Layout from '../components/Layout';
 import Button from '../components/Button';
 import api from '../lib/api';
+import { isPdfUrl, uploadcareThumb } from '../lib/attachments';
+
+const UPLOADCARE_PUBLIC_KEY = process.env.REACT_APP_UPLOADCARE_PUBLIC_KEY || '';
 
 const CATEGORIES = ['textbooks', 'electronics', 'services', 'clothing', 'furniture', 'sports', 'collectibles', 'other'];
 const CATEGORY_LABELS = {
@@ -17,6 +22,7 @@ const CONDITION_LABELS = { new: 'New', like_new: 'Like New', good: 'Good', fair:
 const MIN_PHOTOS = 2;
 const MAX_PHOTOS = 4;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const ACCEPTED_MIMES = ['image/', 'application/pdf'];
 
 function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -216,23 +222,35 @@ function PhotoUploader({ photos, onChange }) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
     const remaining = MAX_PHOTOS - photos.length;
-    if (remaining <= 0) { setError(`Maximum ${MAX_PHOTOS} photos.`); return; }
+    if (remaining <= 0) { setError(`Maximum ${MAX_PHOTOS} attachments.`); return; }
     const accepted = [];
     let localError = '';
     for (const f of files.slice(0, remaining)) {
-      if (!f.type.startsWith('image/')) { localError = 'Only image files are allowed.'; continue; }
-      if (f.size > MAX_PHOTO_BYTES) { localError = `Each photo must be 5MB or less.`; continue; }
+      const okMime = ACCEPTED_MIMES.some((prefix) => f.type.startsWith(prefix));
+      if (!okMime) { localError = 'Only images or PDFs are allowed.'; continue; }
+      if (f.size > MAX_PHOTO_BYTES) { localError = `Each file must be 5MB or less. Use the cloud uploader for larger PDFs.`; continue; }
       try {
         accepted.push(await fileToDataUrl(f));
       } catch {
-        localError = 'Could not read image. Try another file.';
+        localError = 'Could not read file. Try another.';
       }
     }
     if (accepted.length) onChange([...photos, ...accepted]);
     if (files.length > remaining && !localError) {
-      localError = `Only ${remaining} more photo${remaining === 1 ? '' : 's'} could be added (max ${MAX_PHOTOS}).`;
+      localError = `Only ${remaining} more file${remaining === 1 ? '' : 's'} could be added (max ${MAX_PHOTOS}).`;
     }
     if (localError) setError(localError);
+  };
+
+  const addUploadcareUrls = (urls) => {
+    setError('');
+    const remaining = MAX_PHOTOS - photos.length;
+    if (remaining <= 0) { setError(`Maximum ${MAX_PHOTOS} attachments.`); return; }
+    const next = urls.slice(0, remaining);
+    if (next.length) onChange([...photos, ...next]);
+    if (urls.length > remaining) {
+      setError(`Only ${remaining} more file${remaining === 1 ? '' : 's'} could be added (max ${MAX_PHOTOS}).`);
+    }
   };
 
   const remove = (idx) => onChange(photos.filter((_, i) => i !== idx));
@@ -252,7 +270,7 @@ function PhotoUploader({ photos, onChange }) {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-        <label style={labelStyle}>Photos *</label>
+        <label style={labelStyle}>Photos / PDFs *</label>
         <span style={{
           fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '11px',
           letterSpacing: '0.14em', color: counterColor,
@@ -261,7 +279,7 @@ function PhotoUploader({ photos, onChange }) {
         </span>
       </div>
       <div style={{ fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#444', marginBottom: '12px' }}>
-        Min {MIN_PHOTOS} · Max {MAX_PHOTOS} · 5MB each · JPG / PNG / WEBP
+        Min {MIN_PHOTOS} · Max {MAX_PHOTOS} · JPG / PNG / WEBP / PDF · 5MB inline (use cloud upload for larger files)
       </div>
 
       {error && (
@@ -288,7 +306,18 @@ function PhotoUploader({ photos, onChange }) {
           {slots.map((src, i) => (
             src ? (
               <div key={i} style={{ position: 'relative', aspectRatio: '1 / 1', background: '#0a0a0a', border: '1px solid #1f1f1f', overflow: 'hidden' }}>
-                <img src={src} alt={`Photo ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                {isPdfUrl(src) ? (
+                  <div style={{
+                    width: '100%', height: '100%', display: 'flex', flexDirection: 'column',
+                    alignItems: 'center', justifyContent: 'center', gap: '6px',
+                    background: 'linear-gradient(135deg, #1a1a1a 0%, #0a0a0a 100%)',
+                  }}>
+                    <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '32px', color: '#ef4444', letterSpacing: '0.06em' }}>PDF</span>
+                    <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '9px', letterSpacing: '0.18em', color: '#666' }}>DOCUMENT</span>
+                  </div>
+                ) : (
+                  <img src={src} alt={`Photo ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                )}
                 {i === 0 && (
                   <span style={{
                     position: 'absolute', top: '6px', left: '6px',
@@ -344,14 +373,39 @@ function PhotoUploader({ photos, onChange }) {
         </div>
 
         <div style={{ marginTop: '12px', textAlign: 'center', fontFamily: "'Barlow', sans-serif", fontSize: '11px', color: '#444' }}>
-          Drop images here or click a slot to browse
+          Drop images / PDFs here or click a slot to browse
         </div>
       </div>
+
+      {UPLOADCARE_PUBLIC_KEY && photos.length < MAX_PHOTOS && (
+        <div style={{ marginTop: '12px' }}>
+          <FileUploaderRegular
+            pubkey={UPLOADCARE_PUBLIC_KEY}
+            multiple
+            multipleMax={MAX_PHOTOS - photos.length}
+            sourceList="local, url, camera, dropbox, gdrive"
+            imgOnly={false}
+            accept="image/*,application/pdf"
+            onFileUploadSuccess={(event) => {
+              // Uploadcare's bare cdnUrl is `https://ucarecdn.com/<uuid>/` — no
+              // file extension. Append the original filename so the URL ends in
+              // `.pdf` / `.jpg` etc., which (a) lets isPdfUrl() detect type from
+              // the URL alone and (b) makes the CDN serve a friendly Content-
+              // Disposition filename on download.
+              const baseUrl = event?.cdnUrl;
+              if (!baseUrl) return;
+              const name = event?.name || event?.fileInfo?.originalFilename || '';
+              const url = baseUrl.endsWith('/') && name ? `${baseUrl}${name}` : baseUrl;
+              addUploadcareUrls([url]);
+            }}
+          />
+        </div>
+      )}
 
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,application/pdf"
         multiple
         style={{ display: 'none' }}
         onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }}
@@ -483,7 +537,11 @@ function StepReview({ form }) {
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
             {form.photos.map((src, i) => (
               <div key={i} style={{ position: 'relative', width: '80px', height: '80px', background: '#0a0a0a', border: '1px solid #1f1f1f', overflow: 'hidden' }}>
-                <img src={src} alt={`Photo ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                {isPdfUrl(src) ? (
+                  <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Bebas Neue', sans-serif", fontSize: '18px', color: '#ef4444' }}>PDF</div>
+                ) : (
+                  <img src={uploadcareThumb(src, 160)} alt={`Photo ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                )}
                 {i === 0 && (
                   <span style={{
                     position: 'absolute', top: '4px', left: '4px',

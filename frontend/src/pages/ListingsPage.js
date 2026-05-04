@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import Button from '../components/Button';
 import api from '../lib/api';
+import { isPdfUrl, PdfTile } from '../lib/attachments';
 
 // ── constants ──
 const FORMAT_LABEL = {
@@ -213,8 +214,12 @@ function ListingCard({ auction, now, busy, onAction, onView }) {
       <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: '20px', padding: '20px' }}>
         <div style={{ width: '120px', height: '120px', background: '#0a0a0a', border: '1px solid #1a1a1a', overflow: 'hidden' }}>
           {cover ? (
-            <img src={cover} alt={auction.title}
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            isPdfUrl(cover) ? (
+              <PdfTile small />
+            ) : (
+              <img src={cover} alt={auction.title}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            )
           ) : (
             <div style={{
               width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',

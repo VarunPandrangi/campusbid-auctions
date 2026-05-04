@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import Button from '../components/Button';
 import api from '../lib/api';
+import { isPdfUrl, PdfTile } from '../lib/attachments';
 
 const FORMAT_LABEL = {
   forward: 'FORWARD',
@@ -80,7 +81,11 @@ function WatchedCard({ auction, now, onView, onRemove, removing }) {
         {/* Cover */}
         <div style={{ aspectRatio: '4 / 3', background: '#0a0a0a', borderBottom: '1px solid #1a1a1a', position: 'relative' }}>
           {cover ? (
-            <img src={cover} alt={auction.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            isPdfUrl(cover) ? (
+              <PdfTile />
+            ) : (
+              <img src={cover} alt={auction.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            )
           ) : (
             <div style={{
               width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',

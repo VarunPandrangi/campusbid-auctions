@@ -5,6 +5,8 @@ import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 import { payForAuction } from '../lib/payments';
+import { isPdfUrl } from '../lib/attachments';
+import PdfPreview from '../components/PdfPreview';
 
 // ── constants ──
 const ACTIVE_STATUSES = ['OPEN', 'EXTENDED'];
@@ -151,12 +153,13 @@ function AntiSnipeBanner({ auction, now }) {
   );
 }
 
-// ── Hero (image + gallery) ──
+// ── Hero (image / PDF + gallery) ──
 function Hero({ auction }) {
   const photos = Array.isArray(auction.photos) ? auction.photos : [];
   const [active, setActive] = useState(0);
   useEffect(() => { setActive(0); }, [auction.id]);
   const cover = photos[active];
+  const coverIsPdf = isPdfUrl(cover);
   return (
     <div>
       <div style={{
@@ -165,15 +168,23 @@ function Hero({ auction }) {
         display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
         {cover ? (
-          <img
-            src={cover}
-            alt={auction.title}
-            style={{
-              width: '100%', height: '100%',
-              objectFit: 'contain', objectPosition: 'center',
-              display: 'block',
-            }}
-          />
+          coverIsPdf ? (
+            // Render the PDF as canvas using pdf.js (via react-pdf). The browser
+            // never sees a raw PDF MIME type, so its "always download PDFs"
+            // setting can't intercept. Works fully offline-ish (just needs the
+            // CDN-hosted worker on first load) and inside our own UI shell.
+            <PdfPreview url={cover} />
+          ) : (
+            <img
+              src={cover}
+              alt={auction.title}
+              style={{
+                width: '100%', height: '100%',
+                objectFit: 'contain', objectPosition: 'center',
+                display: 'block',
+              }}
+            />
+          )
         ) : (
           <div style={{
             width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -186,19 +197,28 @@ function Hero({ auction }) {
       </div>
       {photos.length > 1 && (
         <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-          {photos.map((src, i) => (
-            <button
-              key={i} type="button" onClick={() => setActive(i)}
-              style={{
-                width: '64px', height: '64px', flexShrink: 0,
-                background: '#0a0a0a',
-                border: `1px solid ${i === active ? '#f5c842' : '#1f1f1f'}`,
-                padding: 0, cursor: 'pointer', overflow: 'hidden',
-              }}
-            >
-              <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-            </button>
-          ))}
+          {photos.map((src, i) => {
+            const pdf = isPdfUrl(src);
+            return (
+              <button
+                key={i} type="button" onClick={() => setActive(i)}
+                title={pdf ? 'PDF document' : 'Photo'}
+                style={{
+                  width: '64px', height: '64px', flexShrink: 0,
+                  background: '#0a0a0a',
+                  border: `1px solid ${i === active ? '#f5c842' : '#1f1f1f'}`,
+                  padding: 0, cursor: 'pointer', overflow: 'hidden',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}
+              >
+                {pdf ? (
+                  <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '18px', color: '#ef4444', letterSpacing: '0.05em' }}>PDF</span>
+                ) : (
+                  <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

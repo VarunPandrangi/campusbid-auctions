@@ -1455,10 +1455,17 @@ def validate_auction_input(data: AuctionIn):
         raise HTTPException(status_code=400, detail="Reserve price must be at least ₹1")
     if data.reserve_floor is not None and data.reserve_floor < 1:
         raise HTTPException(status_code=400, detail="Reserve floor must be at least ₹1")
-    if any((not p.startswith("data:image/") and not p.startswith("http")) for p in data.photos):
-        raise HTTPException(status_code=400, detail="Photos must be image data URLs or URLs")
-    if any(len(p) > 7_000_000 for p in data.photos):
-        raise HTTPException(status_code=400, detail="Each photo must be 5MB or less")
+    # Accept image data URLs, PDF data URLs, and any http(s) URL (e.g. Uploadcare CDN).
+    # The 7 MB inline cap only matters for data URLs — hosted URLs reference the asset
+    # by reference, so the request body stays small regardless of file size.
+    for p in data.photos:
+        if p.startswith("http://") or p.startswith("https://"):
+            continue
+        if p.startswith("data:image/") or p.startswith("data:application/pdf"):
+            if len(p) > 7_000_000:
+                raise HTTPException(status_code=400, detail="Inline attachments must be 5 MB or less; please upload via the file picker")
+            continue
+        raise HTTPException(status_code=400, detail="Attachments must be image/PDF data URLs or hosted URLs")
 
 
 @api_router.post("/auctions")

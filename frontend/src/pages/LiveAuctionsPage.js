@@ -4,6 +4,7 @@ import Layout from '../components/Layout';
 import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
+import { isPdfUrl, PdfTile } from '../lib/attachments';
 
 const FORMATS = [
   { key: 'forward', label: 'FORWARD' },
@@ -96,8 +97,9 @@ function ProxyHelp({ direction = 'forward' }) {
 }
 
 // ── Auction card ──
-function AuctionCard({ auction, now, onPlaceBid }) {
+function AuctionCard({ auction, now, onPlaceBid, onView }) {
   const cover = auction.photos?.[0];
+  const coverIsPdf = isPdfUrl(cover);
   const rawTimer = formatTimer(auction.end_time, now);
   const isDutch = auction.auction_type === 'dutch';
   const canBid = ACTIVE_STATUSES.includes(auction.status);
@@ -119,14 +121,31 @@ function AuctionCard({ auction, now, onPlaceBid }) {
       onMouseEnter={e => { e.currentTarget.style.borderColor = '#2a2a2a'; }}
       onMouseLeave={e => { e.currentTarget.style.borderColor = '#1a1a1a'; }}
     >
-      <div style={{
-        position: 'relative', aspectRatio: '4 / 3', background: '#0a0a0a',
-        borderBottom: '1px solid #1a1a1a', overflow: 'hidden',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
+      <button
+        type="button"
+        onClick={onView}
+        title="View auction details"
+        style={{
+          position: 'relative', aspectRatio: '4 / 3', background: '#0a0a0a',
+          borderBottom: '1px solid #1a1a1a', overflow: 'hidden',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          padding: 0, border: 'none', cursor: 'pointer', width: '100%',
+        }}>
         {cover ? (
-          <img src={cover} alt={auction.title}
-            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+          coverIsPdf ? (
+            <>
+              <PdfTile />
+              <span style={{
+                position: 'absolute', bottom: '12px',
+                background: '#f5c842', color: '#000',
+                fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700,
+                fontSize: '10px', letterSpacing: '0.16em', padding: '5px 12px',
+              }}>OPEN PDF →</span>
+            </>
+          ) : (
+            <img src={cover} alt={auction.title}
+              style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+          )
         ) : (
           <div style={{
             width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -154,12 +173,21 @@ function AuctionCard({ auction, now, onPlaceBid }) {
             letterSpacing: '0.15em', border: '1px solid rgba(34,197,94,0.3)',
           }}>RESERVE MET</div>
         )}
-      </div>
+      </button>
 
       <div style={{ padding: '16px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '20px', letterSpacing: '0.04em', color: '#fff', marginBottom: '10px', lineHeight: '1.2' }}>
+        <button
+          type="button"
+          onClick={onView}
+          style={{
+            background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
+            textAlign: 'left',
+            fontFamily: "'Bebas Neue', sans-serif", fontSize: '20px', letterSpacing: '0.04em',
+            color: '#fff', marginBottom: '10px', lineHeight: '1.2',
+          }}
+        >
           {auction.title}
-        </div>
+        </button>
         <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '10px', letterSpacing: '0.15em', color: '#444', marginBottom: '4px' }}>
           {priceLabelFor(auction)}
         </div>
@@ -744,7 +772,13 @@ export default function LiveAuctionsPage() {
               <>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '20px' }}>
                   {auctions.map((a) => (
-                    <AuctionCard key={a.id} auction={a} now={now} onPlaceBid={handleBidClick} />
+                    <AuctionCard
+                      key={a.id}
+                      auction={a}
+                      now={now}
+                      onPlaceBid={handleBidClick}
+                      onView={() => navigate(`/auctions/${a.id}`)}
+                    />
                   ))}
                 </div>
 

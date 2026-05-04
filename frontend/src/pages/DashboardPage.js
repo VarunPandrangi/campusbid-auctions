@@ -4,6 +4,7 @@ import Layout from '../components/Layout';
 import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
+import { isPdfUrl, PdfTile } from '../lib/attachments';
 
 const FORMAT_LABEL = {
   forward: 'FORWARD',
@@ -112,7 +113,11 @@ function TileCard({ auction, now, onView, footerLeft, footerRight }) {
     >
       <div style={{ aspectRatio: '4 / 3', background: '#0a0a0a', position: 'relative' }}>
         {cover ? (
-          <img src={cover} alt={auction.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          isPdfUrl(cover) ? (
+            <PdfTile small />
+          ) : (
+            <img src={cover} alt={auction.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          )
         ) : (
           <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Bebas Neue', sans-serif", color: '#222', fontSize: '13px', textAlign: 'center', padding: '12px' }}>
             {(auction.title || '').slice(0, 30)}
@@ -459,7 +464,11 @@ export default function DashboardPage() {
                         >
                           <div style={{ width: '40px', height: '40px', background: '#0a0a0a', overflow: 'hidden', border: '1px solid #1a1a1a' }}>
                             {a.photos && a.photos[0] ? (
-                              <img src={a.photos[0]} alt={a.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                              isPdfUrl(a.photos[0]) ? (
+                                <PdfTile small />
+                              ) : (
+                                <img src={a.photos[0]} alt={a.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                              )
                             ) : (
                               <div style={{ width: '100%', height: '100%', background: '#1a1a1a' }} />
                             )}
