@@ -2,6 +2,8 @@
 
 CampusBid is a university auction prototype. Students can list items or services, follow auctions and bid live. University and platform administrators manage affiliations, listings and disputes.
 
+![CampusBid landing page](docs/screenshots/campus-auctions.jpg)
+
 ## What you can try
 
 - Run a forward, reverse, sealed-bid or Dutch auction.
@@ -56,3 +58,16 @@ The development UI opens on port 3000. Use `npm run build` in `frontend/` to mak
 | [frontend/src](frontend/src) | Student and administrative screens |
 | [scripts/seed_test_users.py](scripts/seed_test_users.py) | Optional scenario data for the local demo |
 | [plan_v4.md](plan_v4.md) | Original project specification |
+
+## Follow a campus auction
+
+```mermaid
+flowchart LR
+  A["Student lists an item"] --> B["CampusBid publishes the auction"]
+  B --> C["Bidder joins and submits an offer"]
+  C --> D["Redis schedules the close"]
+  D --> E["FastAPI records the outcome in MongoDB"]
+  E --> F["Participants see the result"]
+```
+
+In the demo, one student can list a used textbook and another can place a competing offer. The auction scheduler handles the closing state independently of either browser session.
