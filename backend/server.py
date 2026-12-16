@@ -7,6 +7,8 @@ from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import redis.asyncio as redis_async
+from redis.exceptions import RedisError
+from pymongo.errors import PyMongoError
 import bcrypt
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any, Tuple
@@ -1140,6 +1142,24 @@ class DisputeIn(BaseModel):
 class DisputeResolveIn(BaseModel):
     status: str
     resolution: str = ""
+
+
+@api_router.get("/ready", include_in_schema=False)
+async def readiness():
+    """Check the datastore and scheduler before routing auction traffic."""
+    try:
+        await asyncio.wait_for(client.admin.command("ping"), timeout=2)
+    except (TimeoutError, PyMongoError):
+        return JSONResponse({"status": "unavailable", "dependency": "mongo"}, status_code=503)
+
+    redis = redis_client
+    if redis is None or scheduler_task is None or scheduler_task.done():
+        return JSONResponse({"status": "unavailable", "dependency": "scheduler"}, status_code=503)
+    try:
+        await asyncio.wait_for(redis.ping(), timeout=2)
+    except (TimeoutError, RedisError):
+        return JSONResponse({"status": "unavailable", "dependency": "redis"}, status_code=503)
+    return {"status": "ready"}
 
 
 @api_router.get("/")

@@ -18,10 +18,10 @@ React provides the interface. FastAPI serves REST and WebSocket endpoints, with 
 Start Docker Desktop or another Docker Compose runtime, then run from the repository root.
 
 ```sh
-docker compose up --build
+docker compose up --build --wait
 ```
 
-Open [the app](http://localhost:8001/), [the API health response](http://localhost:8001/api/) or [interactive API docs](http://localhost:8001/docs).
+Open [the app](http://localhost:8001/), [the API health response](http://localhost:8001/api/), [dependency readiness](http://localhost:8001/api/ready), or [interactive API docs](http://localhost:8001/docs).
 
 Compose builds the frontend from source, serves it from FastAPI and binds the app to the local machine. It loads sample accounts into a fresh demo database. Sign in as `student1@university-a.edu` or `student2@university-a.edu` with the demo password `Password123!`. Open the app in separate browser profiles to try one session as the seller and another as the bidder.
 
