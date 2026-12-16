@@ -4,10 +4,20 @@ services:
     restart: unless-stopped
     volumes:
       - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:7
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   api:
     build:
@@ -17,32 +27,22 @@ services:
     environment:
       MONGO_URL: mongodb://mongo:27017
       DB_NAME: auction_portal
-      CORS_ORIGINS: "http://localhost:3000"
+      CORS_ORIGINS: http://localhost:8001,http://127.0.0.1:8001
       COOKIE_SECURE: "false"
-      JWT_ALG: "HS256"
-      JWT_SECRET: "campusbid-dev-secret-change-before-production"
+      JWT_ALG: HS256
+      JWT_SECRET: ${JWT_SECRET:-campusbid-local-development-only}
       REDIS_URL: redis://redis:6379/0
-      RATE_LIMIT_PER_MIN: "100000"
-      AUTH_RATE_LIMIT_PER_MIN: "100000"
-      RAZORPAY_KEY_ID: rzp_test_SksjvG1JSHno9X
-      RAZORPAY_KEY_SECRET: M5o75j01LfljmniE5zXaLdEj
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
     depends_on:
-      - mongo
-      - redis
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     ports:
-      - "8001:8001"
-
-  frontend:
-    build:
-      context: ./frontend
-    environment:
-      - REACT_APP_BACKEND_URL=http://localhost:8001
-      - REACT_APP_RAZORPAY_KEY_ID=rzp_test_SksjvG1JSHno9X
-    ports:
-      - "3000:3000"
-    stdin_open: true
-    depends_on:
-      - api
+      - "127.0.0.1:8001:8001"
 
 volumes:
   mongo_data:

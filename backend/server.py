@@ -723,7 +723,8 @@ async def process_due_account_deletions():
 async def startup():
     global redis_client, scheduler_task
     await ensure_indexes()
-    await create_seed_data()
+    if os.environ.get("SEED_DEMO_DATA", "false").lower() == "true":
+        await create_seed_data()
     await process_due_account_deletions()
     await archive_due_auctions()
     await reconcile_auctions()
@@ -2860,16 +2861,18 @@ async def verify_payment(auction_id: str, data: PaymentVerifyIn, user: Dict[str,
 @api_router.post("/payments/webhook")
 async def razorpay_webhook(request: Request):
     """Authoritative state-change source. Configure URL in Razorpay dashboard."""
+    if not RAZORPAY_WEBHOOK_SECRET:
+        raise HTTPException(status_code=503, detail="Payment webhook not configured")
+
     body = await request.body()
     signature = request.headers.get("x-razorpay-signature", "")
-    if RAZORPAY_WEBHOOK_SECRET:
-        expected = hmac.new(
-            RAZORPAY_WEBHOOK_SECRET.encode("utf-8"),
-            body,
-            hashlib.sha256,
-        ).hexdigest()
-        if not hmac.compare_digest(expected, signature):
-            raise HTTPException(status_code=400, detail="Bad webhook signature")
+    expected = hmac.new(
+        RAZORPAY_WEBHOOK_SECRET.encode("utf-8"),
+        body,
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(status_code=400, detail="Bad webhook signature")
 
     try:
         event = json.loads(body or b"{}")
@@ -2986,7 +2989,9 @@ if (FRONTEND_BUILD_DIR / "static").exists():
 async def serve_frontend(full_path: str):
     if not FRONTEND_BUILD_DIR.exists():
         raise HTTPException(status_code=404, detail="Not Found")
-    requested = FRONTEND_BUILD_DIR / full_path
+    requested = (FRONTEND_BUILD_DIR / full_path).resolve()
+    if not requested.is_relative_to(FRONTEND_BUILD_DIR.resolve()):
+        raise HTTPException(status_code=404, detail="Not Found")
     if full_path and requested.is_file():
         return FileResponse(requested)
     index_file = FRONTEND_BUILD_DIR / "index.html"

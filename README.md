@@ -1,74 +1,58 @@
-# CampusBid (Runnable Setup)
+# CampusBid
 
-This repo currently contains:
-- `backend/` FastAPI API
-- `frontend/build/` prebuilt React app (served by FastAPI)
+CampusBid is a university auction prototype. Students can list items or services, follow auctions and bid live. University and platform administrators manage affiliations, listings and disputes.
 
-## Prerequisites
+## What you can try
 
-- Python 3.14+
-- MongoDB running locally on `mongodb://localhost:27017`
-- Redis running locally on `redis://localhost:6379`
+- Run a forward, reverse, sealed-bid or Dutch auction.
+- Share a private listing by invite, code or link.
+- Track bids, watchlists and notifications from the student dashboard.
+- Review listings and manage disputes from the administrator workspace.
 
-## Run the full project
+React provides the interface. FastAPI serves REST and WebSocket endpoints, with MongoDB for application data and Redis for auction scheduling and shared locks.
 
-From the repository root:
+## Run the local demo
 
-```powershell
-python -m pip install -r backend/requirements.txt
-python -m uvicorn backend.server:app --host 127.0.0.1 --port 8001
-```
+Start Docker Desktop or another Docker Compose runtime, then run from the repository root.
 
-Then open:
-- App UI: `http://127.0.0.1:8001/`
-- API docs: `http://127.0.0.1:8001/docs`
-
-## Run with Docker Compose
-
-From the repository root:
-
-```powershell
+```sh
 docker compose up --build
 ```
 
-Then open:
-- App UI: `http://127.0.0.1:8001/`
-- API docs: `http://127.0.0.1:8001/docs`
+Open [the app](http://localhost:8001/), [the API health response](http://localhost:8001/api/) or [interactive API docs](http://localhost:8001/docs).
 
-## Run the verified smoke suite
+Compose builds the frontend from source, serves it from FastAPI and binds the app to the local machine. It loads sample accounts into a fresh demo database. Sign in as `student1@university-a.edu` or `student2@university-a.edu` with the demo password `Password123!`. Open the app in separate browser profiles to try one session as the seller and another as the bidder.
 
-With the stack running:
+## Develop locally
 
-```powershell
-python backend/plan_v4_smoke.py
+Use Python 3.12, Node.js 22, and local MongoDB and Redis instances. Copy [backend/.env.example](backend/.env.example) to `backend/.env`. For a disposable local database, set `SEED_DEMO_DATA=true` to load sample accounts.
+
+```sh
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.server:app --host 127.0.0.1 --port 8001 --reload
 ```
 
-This exercises:
-- login + 15-minute access-token TTL
-- private invite accept/expiry rules
-- bid/award/dispute workflow
-- review flag/remove moderation flow
-- university-admin auction moderation scope
-- archive lifecycle and join-code expiry
+In a second terminal, copy [frontend/.env.example](frontend/.env.example) to `frontend/.env` and run:
 
-## Key plan-v4 additions in this implementation
+```sh
+cd frontend
+npm ci
+npm start
+```
 
-- Refresh-token flow with httpOnly cookie:
-  - `POST /api/auth/refresh`
-  - `POST /api/auth/logout`
-- JWT signing supports RS256 by default (with generated fallback keys if not provided via env).
-- API path compatibility for `/api/v1/*` routes (plus websocket alias `/api/v1/ws`).
-- Private share-link join flow:
-  - `POST /api/auctions/join/link/{share_token}`
-  - `GET /api/auctions/{auction_id}/share-link`
-- Invite lifecycle hardening for private auctions only and pre-open states.
-- Watchlist cleanup on seller/admin cancellation.
-- Review unlock timing aligned to 1 hour after award.
-- Redis-backed distributed auction locks for bid/accept concurrency.
-- Redis-backed durable scheduler for auction open/close, Dutch ticks, and email fallback processing.
+The development UI opens on port 3000. Use `npm run build` in `frontend/` to make a static bundle that FastAPI can serve directly. For a same-origin build, leave `REACT_APP_BACKEND_URL` empty.
 
-## Notes
+## Optional services
 
-- Frontend source files and `package.json` are not present in this snapshot; only the built frontend bundle is included.
-- The backend is configured to serve that bundle directly, including SPA route fallback.
-- UI redesign is applied in `frontend/build/static/css/redesign.css` and wired from `frontend/build/index.html`.
+- Razorpay sandbox checkout requires a test key ID and secret. Webhook processing requires its own signing secret. Set these locally using `backend/.env` or Compose's root `.env`.
+- Email fallbacks are queued internally for a provider integration. The local flow uses demo accounts for testing without email delivery.
+- Use a local demo database with these example settings. Set your own signing keys and keep demo seeding disabled for other environments.
+
+## Repository map
+
+| Path | Purpose |
+| --- | --- |
+| [backend/server.py](backend/server.py) | API routes, database operations, auction rules and scheduled jobs |
+| [frontend/src](frontend/src) | Student and administrative screens |
+| [scripts/seed_test_users.py](scripts/seed_test_users.py) | Optional scenario data for the local demo |
+| [plan_v4.md](plan_v4.md) | Original project specification |
