@@ -27,6 +27,8 @@ Open [the app](http://localhost:8001/), [the API health response](http://localho
 
 Compose builds the frontend from source, serves it from FastAPI and binds the app to the local machine. It loads sample accounts into a fresh demo database. Sign in as `student1@university-a.edu` or `student2@university-a.edu` with the demo password `Password123!`. Open the app in separate browser profiles to try one session as the seller and another as the bidder.
 
+![Sign in to the local campus auction demo.](docs/screenshots/student-sign-in.jpg)
+
 ## Develop locally
 
 Use Python 3.12, Node.js 22, and local MongoDB and Redis instances. Copy [backend/.env.example](backend/.env.example) to `backend/.env`. For a disposable local database, set `SEED_DEMO_DATA=true` to load sample accounts.
