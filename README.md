@@ -1,5 +1,7 @@
 # CampusBid
 
+[Workflow overview](#workflow-overview) · [Quick check](#quick-check)
+
 CampusBid is a university auction prototype. Students can list items or services, follow auctions and bid live. University and platform administrators manage affiliations, listings and disputes.
 
 ![CampusBid landing page](docs/screenshots/campus-auctions.jpg)
@@ -71,3 +73,25 @@ flowchart LR
 ```
 
 In the demo, one student can list a used textbook and another can place a competing offer. The auction scheduler handles the closing state independently of either browser session.
+
+## Workflow overview
+
+![Campus auction lifecycle](docs/workflow.svg)
+
+1. Create a draft.
+2. Publish the auction.
+3. Bid as a student.
+4. Close and award.
+
+## Quick check
+
+1. Start the local demo.
+2. Sign in as the seller.
+3. Create and publish a forward auction.
+4. Sign in as a second student.
+5. Submit a bid.
+6. Close the auction as the seller.
+
+**Expected result.** The auction changes from draft to open. The closed auction shows the winning bid.
+
+**If the check fails.** If sign-in fails on a fresh database, check whether the demo accounts were seeded. Check API readiness before you retry.
