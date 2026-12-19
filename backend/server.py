@@ -754,10 +754,12 @@ async def tenant_by_email(email: str) -> Optional[Dict[str, Any]]:
     return await db.tenants.find_one({"domain": domain}, {"_id": 0})
 
 
-async def get_auction_or_404(auction_id: str) -> Dict[str, Any]:
+async def get_auction_or_404(auction_id: str, *, refresh: bool = True) -> Dict[str, Any]:
     auc = await db.auctions.find_one({"id": auction_id}, {"_id": 0})
     if not auc:
         raise HTTPException(status_code=404, detail="Auction not found")
+    if not refresh:
+        return auc
     await refresh_auction_state(auc)
     auc = await db.auctions.find_one({"id": auction_id}, {"_id": 0})
     auc = await archive_auction_if_due(auc) or auc
@@ -979,12 +981,27 @@ async def tick_dutch(auction: Dict[str, Any]):
 
 
 async def close_auction(auction_id: str, actor_id: Optional[str] = None) -> Dict[str, Any]:
+    # The winner must include any bid that finished before we acquired this lock.
+    handle = await acquire_auction_processing_lock(auction_id)
+    try:
+        return await _close_auction_locked(auction_id, actor_id)
+    finally:
+        await release_auction_processing_lock(handle)
+
+
+async def _close_auction_locked(auction_id: str, actor_id: Optional[str]) -> Dict[str, Any]:
     auction = await db.auctions.find_one({"id": auction_id}, {"_id": 0})
     if not auction:
         return auction
     if auction.get("status") in TERMINAL_STATUSES:
         await clear_auction_schedule(auction_id)
         return auction
+    if actor_id in {"scheduler", "system"}:
+        # A bid may have extended the auction while an earlier timer was waiting.
+        if not auction.get("end_time") or ensure_utc(auction["end_time"]) > now_utc():
+            return auction
+    if auction.get("status") == "DRAFT":
+        raise HTTPException(status_code=409, detail="Publish the auction before closing it")
     if auction.get("status") in ACTIVE_STATUSES or auction.get("status") == "PUBLISHED":
         await db.auctions.update_one({"id": auction_id}, {"$set": {"status": "CLOSED", "closed_at": now_utc(), "updated_at": now_utc()}})
         await audit("AUCTION_CLOSED", actor_id, "auction", auction_id, {"status": "CLOSED"})
@@ -1094,7 +1111,7 @@ class TenantIn(BaseModel):
     domain: str
 
 
-class AuctionIn(BaseModel):
+class AuctionIn(BaseModel, allow_inf_nan=False):
     title: str
     description: str = ""
     category: str = "other"
@@ -1118,7 +1135,7 @@ class AuctionIn(BaseModel):
     max_extensions: int = 10
 
 
-class BidIn(BaseModel):
+class BidIn(BaseModel, allow_inf_nan=False):
     amount: Optional[float] = None
     proxy_amount: Optional[float] = None
 
@@ -1732,7 +1749,9 @@ async def access_for_bid(auction: Dict[str, Any], user: Dict[str, Any]):
     require_verified(user)
     if not can_access(auction, user):
         raise HTTPException(status_code=403, detail="You do not have access to this auction")
-    if auction.get("status") not in ACTIVE_STATUSES:
+    if auction.get("status") not in ACTIVE_STATUSES or (
+        auction.get("end_time") and ensure_utc(auction["end_time"]) <= now_utc()
+    ):
         raise HTTPException(status_code=400, detail="This auction is not currently accepting bids")
     if user["id"] == auction.get("seller_id"):
         raise HTTPException(status_code=400, detail="You cannot bid on your own auction")
@@ -2015,7 +2034,7 @@ async def place_bid(auction_id: str, data: BidIn, user: Dict[str, Any] = Depends
         raise HTTPException(status_code=400, detail="Dutch auctions use accept, not amount bidding")
     lock_handle = await acquire_auction_processing_lock(auction_id, wait_ms=500)
     try:
-        auction = await get_auction_or_404(auction_id)
+        auction = await get_auction_or_404(auction_id, refresh=False)
         await access_for_bid(auction, user)
         pre_bids = await db.bids.find({"auction_id": auction_id}, {"_id": 0}).to_list(10000)
         previous_leader = leader_bidder_id(auction, pre_bids)
@@ -2112,9 +2131,8 @@ async def accept_dutch(auction_id: str, user: Dict[str, Any] = Depends(get_curre
         raise HTTPException(status_code=400, detail="Only Dutch auctions can be accepted")
     lock_handle = await acquire_auction_processing_lock(auction_id, wait_ms=500)
     try:
-        auction = await get_auction_or_404(auction_id)
-        if auction.get("status") not in ACTIVE_STATUSES:
-            raise HTTPException(status_code=400, detail="Sorry, this auction was just accepted by another bidder.")
+        auction = await get_auction_or_404(auction_id, refresh=False)
+        await access_for_bid(auction, user)
         price = float(auction.get("current_price", auction.get("starting_price", 0)))
         bid = await record_bid(auction, user["id"], price, "dutch_accept")
         await db.auctions.update_one({"id": auction_id}, {"$set": {"status": "CLOSED", "closed_at": now_utc(), "updated_at": now_utc()}})
